@@ -19,11 +19,17 @@
 - [x] Flutter Login Screen, Register Screen (Student, Teacher, Admin role selection), and Auth guard
 - [x] Verified Flutter widget tests & `flutter analyze` (0 issues)
 
-## Phase 3: Course Management & YouTube Learning [READY TO START]
-- [ ] Backend models & APIs for courses, modules, lessons, YouTube video URLs, enrollment
-- [ ] Flutter Course catalog, enrollment, video lesson navigation & progress tracking
+## Phase 3: Course Management & YouTube Learning [COMPLETED]
+- [x] Backend SQLAlchemy models (`CourseCategory`, `Course`, `Module`, `Lesson`, `Enrollment`, `LessonProgress`) & schemas
+- [x] FastAPI course endpoints (`/api/v1/courses`, `/api/v1/courses/{id}`, `/api/v1/courses/{id}/enroll`, `/api/v1/courses/lessons/{id}/progress`)
+- [x] Backend course flow pytest suite (100% passing)
+- [x] Flutter Course Repository & Riverpod Providers
+- [x] Flutter Course Catalog with search & filter UI
+- [x] Flutter Course Detail & Syllabus Hierarchy Screen
+- [x] Flutter Lesson Player Screen with YouTube video player integration, study notes, and completion tracking
+- [x] Verified Flutter widget tests & `flutter analyze` (0 issues)
 
-## Phase 4: PDF Reader & Digital Library
+## Phase 4: PDF Reader & Digital Library [READY TO START]
 - [ ] Backend document & PDF storage, chunking, reading progress API
 - [ ] Flutter PDF reader, digital library browser, offline caching
 
