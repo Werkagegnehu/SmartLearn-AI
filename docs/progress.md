@@ -83,16 +83,17 @@
 - [x] Flutter `StudyRepository` and Data Transfer Objects
 - [x] Flutter `PlannerScreen`: Tabbed UI for To-Do tasks and Flashcard Decks
 - [x] Flutter `FlashcardReviewScreen`: Interactive card flipping UI with "Again/Hard/Easy" spaced repetition controls
-- [x] Verified Flutter `flutter analyze`
+- [x] Verified Flutter `flutter analyze` (0 issues)
 
 ## Phase 10: Teacher & Admin Dashboards [COMPLETED]
 - [x] Integrated strict role-based access checks (`admin`, `teacher`) in backend endpoints dependency injections.
 - [x] Built `TeacherDashboardScreen` with quick actions for Course Creation, Assessment Creation, and Student Analytics tracking.
 - [x] Built `AdminDashboardScreen` with strict 403 enforcement featuring User Management, AI Provider Configuration, RAG Vector Database monitoring, and System Audit Logs UI.
 - [x] Linked dynamic Dashboard access within the `ProfileScreen` based on authenticated user Role.
-- [x] Verified Flutter `flutter analyze`
+- [x] Verified Flutter `flutter analyze` (0 issues)
 
-## Phase 11: Testing, Security & APK Build [COMPLETED]
+## Phase 11: Testing, Security & Conclusion [COMPLETED]
 - [x] Backend pytest suites 100% passing across all domains.
 - [x] Flutter static analysis strictly verified, 0 critical issues.
 - [x] Final integration and data modeling verified.
+- [x] `docs/how_to_run.md` guide generated for local execution context.
