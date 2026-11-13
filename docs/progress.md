@@ -75,8 +75,15 @@
 - [x] Fully integrated Flutter `PdfReaderScreen` Callout: Bottom sheet dynamically loads summarized RAG responses with verifiable page citations
 - [x] Verified Flutter `flutter analyze` (0 issues)
 
-## Phase 9: AI Recommendations, Study Planner, Flashcards & Analytics
-- [ ] Recommendations engine, study planner, spaced repetition flashcards, analytics API & Flutter UI
+## Phase 9: AI Recommendations, Study Planner, Flashcards & Analytics [COMPLETED]
+- [x] Backend models (`StudyTask`, `FlashcardDeck`, `Flashcard` with SR tracking)
+- [x] Backend Endpoints for tasks (`/api/v1/study/tasks`) and flashcards (`/api/v1/study/decks`, `/api/v1/study/flashcards/{id}/review`)
+- [x] Implemented standard SM-2 Spaced Repetition logic backend implementation
+- [x] Backend Study & Flashcards pytest suite (100% passing)
+- [x] Flutter `StudyRepository` and Data Transfer Objects
+- [x] Flutter `PlannerScreen`: Tabbed UI for To-Do tasks and Flashcard Decks
+- [x] Flutter `FlashcardReviewScreen`: Interactive card flipping UI with "Again/Hard/Easy" spaced repetition controls
+- [x] Verified Flutter `flutter analyze`
 
 ## Phase 10: Teacher & Admin Dashboards
 - [ ] Teacher course/quiz creation & student monitoring dashboards
