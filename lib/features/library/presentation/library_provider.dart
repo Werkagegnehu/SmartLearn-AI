@@ -1,0 +1,10 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:smartlearn_ai/features/library/data/library_repository.dart';
+
+final documentsListProvider = FutureProvider.family<List<DocumentModel>, Map<String, String>?>((ref, params) async {
+  final repository = ref.watch(libraryRepositoryProvider);
+  return repository.getDocuments(
+    search: params?['search'],
+    category: params?['category'],
+  );
+});

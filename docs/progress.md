@@ -29,19 +29,33 @@
 - [x] Flutter Lesson Player Screen with YouTube video player integration, study notes, and completion tracking
 - [x] Verified Flutter widget tests & `flutter analyze` (0 issues)
 
-## Phase 4: PDF Reader & Digital Library [READY TO START]
-- [ ] Backend document & PDF storage, chunking, reading progress API
-- [ ] Flutter PDF reader, digital library browser, offline caching
+## Phase 4: PDF Reader & Digital Library [COMPLETED]
+- [x] Backend document & PDF storage models (`Document`, `DocumentReadingProgress`, `DocumentBookmark`)
+- [x] FastAPI document endpoints (`/api/v1/documents`, `/api/v1/documents/{id}/progress`, `/api/v1/documents/{id}/bookmarks`)
+- [x] Backend document flow pytest suite (100% passing)
+- [x] Flutter Library Repository & Riverpod Providers
+- [x] Flutter Library Screen (Digital Library Browser)
+- [x] Flutter PDF Reader Screen with page navigation, reading progress tracking, zoom, and AI Assistant callout
+- [x] Verified Flutter `flutter analyze` (0 issues)
 
-## Phase 5: Quizzes, Exams & Assignments
-- [ ] Backend quiz/exam question banks, secure server-side grading API
-- [ ] Flutter Quiz/Exam UI, timer, grading results
+## Phase 5: Quizzes, Exams & Assignments [COMPLETED]
+- [x] Backend quiz models (`Quiz`, `QuizQuestion`, `QuizOption`, `QuizAttempt`, `QuizAnswer`)
+- [x] FastAPI secure server-side grading API (`/api/v1/quizzes/{id}/submit`)
+- [x] Backend quiz grading flow pytest suite (100% passing)
+- [x] Flutter Quiz Repository & Riverpod Providers
+- [x] Flutter Quiz Taking Screen with timer, navigation, and prevent-quit guards
+- [x] Flutter Quiz Result Screen showing pass/fail status, detailed score, and AI explanations
+- [x] Verified Flutter `flutter analyze` (0 issues)
 
-## Phase 6: Advanced GPA & Academic Grade Calculator
-- [ ] Backend GPA history & grade calculation API
-- [ ] Flutter GPA & Grade calculator, target CGPA planning
+## Phase 6: Advanced GPA & Academic Grade Calculator [COMPLETED]
+- [x] Backend academic models (`AcademicSemester`, `AcademicCourseGrade`)
+- [x] FastAPI GPA calculation endpoints (`/api/v1/academic/semesters`, `/api/v1/academic/what-if`)
+- [x] Backend academic and what-if calculator pytest suite (100% passing)
+- [x] Flutter Academic Repository & Riverpod Providers
+- [x] Flutter GPA & Grade Calculator Screen (Semester GPA planner and Target CGPA "What-If" planner)
+- [x] Verified Flutter `flutter analyze` (0 issues)
 
-## Phase 7: AI Assistant Center & Multi-Provider AI
+## Phase 7: AI Assistant Center & Multi-Provider AI [READY TO START]
 - [ ] Backend AI provider abstraction (OpenAI, Gemini, Claude), conversations API
 - [ ] Flutter AI Assistant chat UI, provider selection, streaming responses
 

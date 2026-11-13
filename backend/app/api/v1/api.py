@@ -1,7 +1,10 @@
 from fastapi import APIRouter
-from app.api.v1.endpoints import auth, users, courses
+from app.api.v1.endpoints import auth, users, courses, documents, quizzes, academic
 
 api_router = APIRouter()
 api_router.include_router(auth.router, prefix="/auth", tags=["Authentication"])
 api_router.include_router(users.router, prefix="/users", tags=["Users"])
 api_router.include_router(courses.router, prefix="/courses", tags=["Courses"])
+api_router.include_router(documents.router, prefix="/documents", tags=["Documents & Library"])
+api_router.include_router(quizzes.router, prefix="/quizzes", tags=["Quizzes & Exams"])
+api_router.include_router(academic.router, prefix="/academic", tags=["Academic & GPA"])
