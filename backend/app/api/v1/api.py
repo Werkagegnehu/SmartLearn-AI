@@ -1,5 +1,5 @@
 from fastapi import APIRouter
-from app.api.v1.endpoints import auth, users, courses, documents, quizzes, academic, ai
+from app.api.v1.endpoints import auth, users, courses, documents, quizzes, academic, ai, rag
 
 api_router = APIRouter()
 api_router.include_router(auth.router, prefix="/auth", tags=["Authentication"])
@@ -9,3 +9,4 @@ api_router.include_router(documents.router, prefix="/documents", tags=["Document
 api_router.include_router(quizzes.router, prefix="/quizzes", tags=["Quizzes & Exams"])
 api_router.include_router(academic.router, prefix="/academic", tags=["Academic & GPA"])
 api_router.include_router(ai.router, prefix="/ai", tags=["AI Assistant Center"])
+api_router.include_router(rag.router, prefix="/rag", tags=["RAG & Vector Search"])

@@ -64,9 +64,16 @@
 - [x] Flutter AI Tutor Screen allowing user to select between OpenAI, Gemini, and Claude seamlessly
 - [x] Verified Flutter `flutter analyze` (0 issues)
 
-## Phase 8: AI RAG & Document Knowledge [READY TO START]
-- [ ] Backend pgvector embeddings ingestion & semantic search RAG service
-- [ ] Grounded AI document QA with page citations
+## Phase 8: AI RAG & Document Knowledge [COMPLETED]
+- [x] Backend `DocumentChunk` model with `pgvector.Vector(1536)` embeddings
+- [x] Built RAG pipeline: `RAGRetriever.semantic_search()` simulating vector `l2_distance` queries
+- [x] Abstract `MockEmbeddingProvider` (with placeholders for production OpenAI text-embedding endpoints)
+- [x] FastAPI endpoints (`/api/v1/rag/ingest/{document_id}`, `/api/v1/rag/search`, `/api/v1/rag/ask`)
+- [x] Integrated `/api/v1/rag/ask` directly into the AI logic to dynamically prompt contextual chunks
+- [x] Backend AI RAG pytest suite (100% passing)
+- [x] Flutter `RagRepository`
+- [x] Fully integrated Flutter `PdfReaderScreen` Callout: Bottom sheet dynamically loads summarized RAG responses with verifiable page citations
+- [x] Verified Flutter `flutter analyze` (0 issues)
 
 ## Phase 9: AI Recommendations, Study Planner, Flashcards & Analytics
 - [ ] Recommendations engine, study planner, spaced repetition flashcards, analytics API & Flutter UI

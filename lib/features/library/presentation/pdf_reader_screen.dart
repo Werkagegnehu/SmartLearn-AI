@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:smartlearn_ai/features/library/data/library_repository.dart';
+import 'package:smartlearn_ai/features/ai_tutor/data/rag_repository.dart';
 
 class PdfReaderScreen extends ConsumerStatefulWidget {
   final DocumentModel document;
@@ -45,6 +46,84 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
           _totalPages,
           _currentPage == _totalPages,
         );
+  }
+
+  void _summarizePageWithRAG() async {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => const Center(child: CircularProgressIndicator()),
+    );
+
+    try {
+      final response = await ref.read(ragRepositoryProvider).askDocument(
+            query: 'Please summarize the contents of page $_currentPage for me.',
+            documentId: widget.document.id,
+          );
+
+      if (mounted) {
+        Navigator.pop(context); // close loading
+        showModalBottomSheet(
+          context: context,
+          isScrollControlled: true,
+          shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+          builder: (ctx) {
+            return DraggableScrollableSheet(
+              expand: false,
+              initialChildSize: 0.5,
+              maxChildSize: 0.9,
+              builder: (_, scrollController) {
+                return Padding(
+                  padding: const EdgeInsets.all(20.0),
+                  child: ListView(
+                    controller: scrollController,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(Icons.auto_awesome, color: Colors.indigo),
+                          SizedBox(width: 8),
+                          Text('AI Page Summary', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                      const Divider(),
+                      const SizedBox(height: 12),
+                      Text(response.answer, style: const TextStyle(fontSize: 15, height: 1.5)),
+                      const SizedBox(height: 24),
+                      if (response.sources.isNotEmpty) ...[
+                        const Text('Grounded Sources:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Colors.grey)),
+                        const SizedBox(height: 8),
+                        ...response.sources.map((s) => Container(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: Colors.grey.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: Colors.grey.withValues(alpha: 0.2)),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text('${s.documentTitle} (Page ${s.pageNumber})', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Colors.indigo)),
+                                  const SizedBox(height: 4),
+                                  Text('"...${s.textContent}..."', style: const TextStyle(fontSize: 12, fontStyle: FontStyle.italic)),
+                                ],
+                              ),
+                            )),
+                      ]
+                    ],
+                  ),
+                );
+              },
+            );
+          },
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        Navigator.pop(context);
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to generate summary: $e')));
+      }
+    }
   }
 
   @override
@@ -138,11 +217,7 @@ class _PdfReaderScreenState extends ConsumerState<PdfReaderScreen> {
                           ElevatedButton.icon(
                             icon: const Icon(Icons.auto_awesome, size: 18),
                             label: const Text('Summarize Page with AI'),
-                            onPressed: () {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('AI Tutor analyzing page $_currentPage of ${widget.document.title}...')),
-                              );
-                            },
+                            onPressed: _summarizePageWithRAG,
                           ),
                         ],
                       ),
