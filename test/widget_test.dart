@@ -1,13 +1,49 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:smartlearn_ai/features/auth/data/auth_repository.dart';
+import 'package:smartlearn_ai/features/auth/presentation/auth_provider.dart';
 import 'package:smartlearn_ai/main.dart';
 
 void main() {
   testWidgets('SmartLearnApp smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const SmartLearnApp());
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authStateProvider.overrideWith((ref) => FakeAuthNotifier()),
+        ],
+        child: const SmartLearnApp(),
+      ),
+    );
 
-    // Verify that app title or home elements exist
+    await tester.pumpAndSettle();
+
     expect(find.byType(MaterialApp), findsOneWidget);
   });
+}
+
+class FakeAuthNotifier extends AuthNotifier {
+  FakeAuthNotifier() : super(FakeAuthRepository()) {
+    state = AuthState.unauthenticated();
+  }
+}
+
+class FakeAuthRepository implements AuthRepository {
+  @override
+  Future<UserAuthModel> getCurrentUser() async {
+    throw Exception('Not logged in');
+  }
+
+  @override
+  Future<UserAuthModel> login(String email, String password) async {
+    return UserAuthModel(id: 1, email: email, fullName: 'Test User', role: 'student', isActive: true);
+  }
+
+  @override
+  Future<void> logout() async {}
+
+  @override
+  Future<UserAuthModel> register({required String email, required String password, required String fullName, required String role}) async {
+    return UserAuthModel(id: 1, email: email, fullName: fullName, role: role, isActive: true);
+  }
 }

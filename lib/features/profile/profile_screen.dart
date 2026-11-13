@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:smartlearn_ai/core/localization/language_provider.dart';
 import 'package:smartlearn_ai/core/theme/theme_provider.dart';
+import 'package:smartlearn_ai/features/auth/presentation/auth_provider.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -10,6 +11,8 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
     final currentLocale = ref.watch(languageProvider);
+    final authState = ref.watch(authStateProvider);
+    final user = authState.user;
 
     return Scaffold(
       appBar: AppBar(
@@ -19,20 +22,26 @@ class ProfileScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(16),
         children: [
           // User Info Header
-          const Center(
+          Center(
             child: Column(
               children: [
-                CircleAvatar(
+                const CircleAvatar(
                   radius: 50,
                   backgroundColor: Colors.indigo,
                   child: Icon(Icons.person, size: 60, color: Colors.white),
                 ),
-                SizedBox(height: 12),
-                Text('Alex Johnson', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-                SizedBox(height: 4),
-                Text('alex.johnson@smartlearn.ai', style: TextStyle(color: Colors.grey, fontSize: 14)),
-                SizedBox(height: 6),
-                Chip(label: Text('Role: Student')),
+                const SizedBox(height: 12),
+                Text(
+                  user?.fullName ?? 'Alex Johnson',
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  user?.email ?? 'alex.johnson@smartlearn.ai',
+                  style: const TextStyle(color: Colors.grey, fontSize: 14),
+                ),
+                const SizedBox(height: 6),
+                Chip(label: Text('Role: ${(user?.role ?? "student").toUpperCase()}')),
               ],
             ),
           ),
@@ -89,8 +98,8 @@ class ProfileScreen extends ConsumerWidget {
           ListTile(
             leading: const Icon(Icons.logout, color: Colors.red),
             title: Text(ref.watch(translationProvider('logout')), style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
-            onTap: () {
-              ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Logged out successfully')));
+            onTap: () async {
+              await ref.read(authStateProvider.notifier).logout();
             },
           ),
         ],
