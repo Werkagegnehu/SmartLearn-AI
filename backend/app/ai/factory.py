@@ -1,23 +1,33 @@
 import os
 from app.ai.provider_interface import BaseAiProvider
 from app.ai.mock_provider import MockAiProvider
+from app.ai.real_providers import GeminiProvider, OpenAiProvider, ClaudeProvider
 
 def get_ai_provider(provider_name: str) -> BaseAiProvider:
     """
     Factory function to return the correct AI provider instance.
-    For this phase, if no valid API key is present in env, we fall back to a MockProvider
-    to ensure the architecture works without requiring real API billing.
+    If a valid provider API key is present in env, instantiates the real provider;
+    otherwise falls back to intelligent educational MockAiProvider.
     """
-    provider_name = provider_name.lower()
+    provider_name = (provider_name or "").lower()
 
-    if provider_name == "openai" and os.getenv("OPENAI_API_KEY"):
-        # We would instantiate real OpenAI provider here.
-        # Using mock fallback for safety if key is missing.
-        return MockAiProvider()
-    elif provider_name == "gemini" and os.getenv("GEMINI_API_KEY"):
-        return MockAiProvider()
-    elif provider_name == "claude" and os.getenv("ANTHROPIC_API_KEY"):
+    if provider_name == "gemini":
+        gemini_key = os.getenv("GEMINI_API_KEY")
+        if gemini_key and gemini_key.strip():
+            return GeminiProvider(gemini_key.strip())
         return MockAiProvider()
 
-    # Fallback / Default
+    elif provider_name == "openai":
+        openai_key = os.getenv("OPENAI_API_KEY")
+        if openai_key and openai_key.strip():
+            return OpenAiProvider(openai_key.strip())
+        return MockAiProvider()
+
+    elif provider_name == "claude":
+        claude_key = os.getenv("ANTHROPIC_API_KEY")
+        if claude_key and claude_key.strip():
+            return ClaudeProvider(claude_key.strip())
+        return MockAiProvider()
+
+    # Fallback / Default (DeepSeek, Photomath, NotebookLM, Grok, Mock)
     return MockAiProvider()

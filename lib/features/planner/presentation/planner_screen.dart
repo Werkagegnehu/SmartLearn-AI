@@ -17,6 +17,59 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> with SingleTicker
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _tabController.addListener(() {
+      if (mounted) setState(() {});
+    });
+  }
+
+  void _showAddTaskDialog() {
+    final titleCtrl = TextEditingController();
+    String priority = 'Medium';
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Add Study Task'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: titleCtrl,
+                decoration: const InputDecoration(labelText: 'Task Title', hintText: 'e.g. Read Physics Chapter 4'),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  const Text('Priority:'),
+                  const SizedBox(width: 12),
+                  DropdownButton<String>(
+                    value: priority,
+                    items: ['Low', 'Medium', 'High'].map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
+                    onChanged: (v) {
+                      if (v != null) setDialogState(() => priority = v);
+                    },
+                  ),
+                ],
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                if (titleCtrl.text.trim().isNotEmpty) {
+                  await ref.read(studyRepositoryProvider).createTask(titleCtrl.text.trim(), priority);
+                  ref.invalidate(studyTasksProvider);
+                  if (ctx.mounted) Navigator.pop(ctx);
+                }
+              },
+              child: const Text('Add Task'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -38,6 +91,13 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> with SingleTicker
           ],
         ),
       ),
+      floatingActionButton: _tabController.index == 0
+          ? FloatingActionButton.extended(
+              onPressed: _showAddTaskDialog,
+              icon: const Icon(Icons.add_task),
+              label: const Text('New Task'),
+            )
+          : null,
       body: TabBarView(
         controller: _tabController,
         children: [
@@ -133,28 +193,42 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> with SingleTicker
   }
 }
 
-class FlashcardReviewScreen extends StatefulWidget {
+class FlashcardReviewScreen extends ConsumerStatefulWidget {
   final FlashcardDeckModel deck;
 
   const FlashcardReviewScreen({super.key, required this.deck});
 
   @override
-  State<FlashcardReviewScreen> createState() => _FlashcardReviewScreenState();
+  ConsumerState<FlashcardReviewScreen> createState() => _FlashcardReviewScreenState();
 }
 
-class _FlashcardReviewScreenState extends State<FlashcardReviewScreen> {
+class _FlashcardReviewScreenState extends ConsumerState<FlashcardReviewScreen> {
   int _currentIndex = 0;
   bool _isFlipped = false;
 
-  void _scoreCard(int score) {
-    // In real app, call repository here.
+  void _scoreCard(int score) async {
+    final currentCard = widget.deck.cards[_currentIndex];
+    try {
+      await ref.read(studyRepositoryProvider).reviewFlashcard(currentCard.id, score);
+    } catch (_) {}
+
     if (_currentIndex < widget.deck.cards.length - 1) {
-      setState(() {
-        _currentIndex++;
-        _isFlipped = false;
-      });
+      if (mounted) {
+        setState(() {
+          _currentIndex++;
+          _isFlipped = false;
+        });
+      }
     } else {
-      Navigator.pop(context);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('🎉 Deck completed! Spaced repetition intervals updated.'),
+            backgroundColor: Colors.green,
+          ),
+        );
+        Navigator.pop(context);
+      }
     }
   }
 

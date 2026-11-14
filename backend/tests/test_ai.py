@@ -45,3 +45,54 @@ def test_ai_chat_flow():
     assert "conversation_id" in c_data
     assert "gpt-4o" in c_data["message"]["content"]
     assert "backpropagation" in c_data["message"]["content"]
+
+def test_ai_multilingual_amharic_flow():
+    token = client.post("/api/v1/auth/login", json={"email": "ai_user@smartlearn.ai", "password": "pass123password"}).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    res = client.post(
+        "/api/v1/ai/chat",
+        json={"message": "ሰላም አስተማሪ፣ ስለ ፊዚክስ ትምህርት አስረዳኝ", "provider": "gemini", "model": "gemini-2.5-flash"},
+        headers=headers
+    )
+    assert res.status_code == 200
+    content = res.json()["message"]["content"]
+    assert "አማርኛ" in content or "የትምህርት ሚኒስቴር" in content
+
+def test_ai_photomath_equation_solver():
+    token = client.post("/api/v1/auth/login", json={"email": "ai_user@smartlearn.ai", "password": "pass123password"}).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    res = client.post(
+        "/api/v1/ai/chat",
+        json={"message": "solve 2x^2 + 5x - 12 = 0", "provider": "photomath", "model": "photomath-step-solver"},
+        headers=headers
+    )
+    assert res.status_code == 200
+    content = res.json()["message"]["content"]
+    assert "Photomath" in content
+    assert "Quadratic Formula" in content
+
+def test_ai_deepseek_r1_reasoning():
+    token = client.post("/api/v1/auth/login", json={"email": "ai_user@smartlearn.ai", "password": "pass123password"}).json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    res = client.post(
+        "/api/v1/ai/chat",
+        json={"message": "Prove recurrence relation $T(n) = 2T(n/2) + n$", "provider": "deepseek", "model": "deepseek-r1"},
+        headers=headers
+    )
+    assert res.status_code == 200
+    content = res.json()["message"]["content"]
+    assert "DeepSeek R1 Thinking Process" in content
+    assert "Master Theorem" in content
+
+def test_ai_providers_list():
+    res = client.get("/api/v1/ai/providers")
+    assert res.status_code == 200
+    providers = res.json()
+    provider_ids = [p["id"] for p in providers]
+    assert "deepseek" in provider_ids
+    assert "gemini" in provider_ids
+    assert "openai" in provider_ids
+    assert "claude" in provider_ids

@@ -38,15 +38,115 @@ class _GpaCalculatorScreenState extends ConsumerState<GpaCalculatorScreen> with 
     super.dispose();
   }
 
-  void _addCourseRow() {
-    setState(() {
-      _courseItems.add(CourseGradeItem(
-        courseCode: 'CS${300 + _courseItems.length + 1}',
-        courseName: 'New Course',
-        creditHours: 3.0,
-        letterGrade: 'A',
-      ));
-    });
+  void _showAddCourseDialog() {
+    final codeCtrl = TextEditingController(text: 'CS${300 + _courseItems.length + 1}');
+    final nameCtrl = TextEditingController(text: 'Course ${_courseItems.length + 1}');
+    double credits = 3.0;
+    String selectedGrade = 'A';
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Add Course to Semester'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: codeCtrl,
+                  decoration: const InputDecoration(labelText: 'Course Code (e.g. CS201)'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Course Name'),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Text('Credit Hours:'),
+                    const SizedBox(width: 12),
+                    DropdownButton<double>(
+                      value: credits,
+                      items: [1.0, 2.0, 3.0, 4.0, 5.0, 6.0]
+                          .map((c) => DropdownMenuItem(value: c, child: Text('$c Cr')))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) setDialogState(() => credits = v);
+                      },
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Text('Letter Grade:'),
+                    const SizedBox(width: 12),
+                    DropdownButton<String>(
+                      value: selectedGrade,
+                      items: ['A+', 'A', 'A-', 'B+', 'B', 'B-', 'C+', 'C', 'D', 'F']
+                          .map((g) => DropdownMenuItem(value: g, child: Text(g)))
+                          .toList(),
+                      onChanged: (v) {
+                        if (v != null) setDialogState(() => selectedGrade = v);
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                if (codeCtrl.text.isNotEmpty && nameCtrl.text.isNotEmpty) {
+                  setState(() {
+                    _courseItems.add(CourseGradeItem(
+                      courseCode: codeCtrl.text.trim(),
+                      courseName: nameCtrl.text.trim(),
+                      creditHours: credits,
+                      letterGrade: selectedGrade,
+                    ));
+                  });
+                  Navigator.pop(ctx);
+                }
+              },
+              child: const Text('Add Course'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _saveSemesterRecord() async {
+    if (_courseItems.isEmpty) return;
+    try {
+      await ref.read(academicRepositoryProvider).saveSemester(
+            semesterName: _semNameController.text.trim().isEmpty ? 'Semester' : _semNameController.text.trim(),
+            academicYear: '2025/2026',
+            courses: _courseItems,
+          );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('🎉 Semester successfully recorded into your academic history!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to save semester: $e')),
+        );
+      }
+    }
   }
 
   void _calculateWhatIf() async {
@@ -139,7 +239,7 @@ class _GpaCalculatorScreenState extends ConsumerState<GpaCalculatorScreen> with 
               ElevatedButton.icon(
                 icon: const Icon(Icons.add),
                 label: const Text('Add Course'),
-                onPressed: _addCourseRow,
+                onPressed: _showAddCourseDialog,
               ),
             ],
           ),
@@ -172,6 +272,17 @@ class _GpaCalculatorScreenState extends ConsumerState<GpaCalculatorScreen> with 
                 ),
               );
             },
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton.icon(
+            icon: const Icon(Icons.save_alt),
+            label: const Text('Save Semester to Academic Record'),
+            style: ElevatedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              backgroundColor: Theme.of(context).colorScheme.primary,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: _saveSemesterRecord,
           ),
         ],
       ),
@@ -272,6 +383,50 @@ class _GpaCalculatorScreenState extends ConsumerState<GpaCalculatorScreen> with 
                 ],
               ),
             ),
+          const SizedBox(height: 24),
+
+          // Ethiopian University Graduation Honors Guide Card
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.workspace_premium, color: Colors.amber),
+                      SizedBox(width: 8),
+                      Text('Ethiopian University Graduation Honors', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                    ],
+                  ),
+                  const Divider(height: 20),
+                  _buildHonorsRow('Very Great Distinction', 'CGPA ≥ 3.80', Colors.purple),
+                  _buildHonorsRow('Great Distinction', 'CGPA 3.75 – 3.79', Colors.indigo),
+                  _buildHonorsRow('Distinction', 'CGPA 3.50 – 3.74', Colors.blue),
+                  _buildHonorsRow('Pass / Good Standing', 'CGPA ≥ 2.00', Colors.green),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHonorsRow(String title, String criteria, Color color) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            children: [
+              Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+              const SizedBox(width: 8),
+              Text(title, style: const TextStyle(fontSize: 13)),
+            ],
+          ),
+          Text(criteria, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12.5)),
         ],
       ),
     );
