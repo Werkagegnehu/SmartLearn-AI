@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
+import 'package:smartlearn_ai/core/utils/youtube_utils.dart';
 import 'package:smartlearn_ai/features/videos/data/video_repository.dart';
 import 'package:smartlearn_ai/core/constants/app_colors.dart';
 import 'package:smartlearn_ai/core/widgets/gradient_card.dart';
@@ -18,6 +21,7 @@ class VideoPlayerScreen extends ConsumerStatefulWidget {
 
 class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   late YoutubePlayerController _controller;
+  StreamSubscription<YoutubePlayerValue>? _stateSubscription;
   bool _isBookmarked = false;
   final TextEditingController _notesController = TextEditingController();
   bool _showAiSummary = false;
@@ -25,13 +29,17 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
   bool? _isQuizCorrect;
   bool _isDownloaded = false;
   bool _isDownloading = false;
+  bool _hasAwardedCompletion = false;
+  String _effectiveVideoId = 'aircAruvnKk';
 
   @override
   void initState() {
     super.initState();
+    _effectiveVideoId = YouTubeUtils.extractVideoId(widget.video.youtubeVideoId) ?? 'aircAruvnKk';
     _checkDownloadStatus();
+    _loadSavedNotes();
     _controller = YoutubePlayerController.fromVideoId(
-      videoId: widget.video.youtubeVideoId,
+      videoId: _effectiveVideoId,
       autoPlay: true,
       params: const YoutubePlayerParams(
         showControls: true,
@@ -39,6 +47,26 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
         mute: false,
       ),
     );
+
+    _stateSubscription = _controller.stream.listen((value) {
+      if (value.playerState == PlayerState.ended && !_hasAwardedCompletion) {
+        _hasAwardedCompletion = true;
+        _markCompleted();
+      }
+    });
+  }
+
+  Future<void> _loadSavedNotes() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedNotes = prefs.getString('smartlearn_video_notes_${widget.video.id}');
+    if (savedNotes != null && mounted) {
+      _notesController.text = savedNotes;
+    }
+  }
+
+  Future<void> _saveNotes(String text) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('smartlearn_video_notes_${widget.video.id}', text);
   }
 
   Future<void> _checkDownloadStatus() async {
@@ -77,8 +105,22 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
     }
   }
 
+  Future<void> _openExternalYouTube() async {
+    final url = Uri.parse(YouTubeUtils.getWatchUrl(_effectiveVideoId));
+    if (await canLaunchUrl(url)) {
+      await launchUrl(url, mode: LaunchMode.externalApplication);
+    } else {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open YouTube app/browser')),
+        );
+      }
+    }
+  }
+
   @override
   void dispose() {
+    _stateSubscription?.cancel();
     _controller.close();
     _notesController.dispose();
     super.dispose();
@@ -90,12 +132,14 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
           widget.video.durationSeconds,
           true,
         );
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('🎉 Video lesson marked as completed! +50 XP'),
-        backgroundColor: AppColors.success,
-      ),
-    );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('🎉 Video lesson marked as completed! +50 XP'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    }
   }
 
   @override
@@ -110,6 +154,11 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
           appBar: AppBar(
             title: Text(widget.video.title, maxLines: 1, overflow: TextOverflow.ellipsis),
             actions: [
+              IconButton(
+                icon: const Icon(Icons.open_in_new),
+                tooltip: 'Open in YouTube App',
+                onPressed: _openExternalYouTube,
+              ),
               IconButton(
                 icon: Icon(
                   _isDownloaded ? Icons.download_done : Icons.download_for_offline_outlined,
@@ -345,8 +394,9 @@ class _VideoPlayerScreenState extends ConsumerState<VideoPlayerScreen> {
                             TextField(
                               controller: _notesController,
                               maxLines: 4,
+                              onChanged: _saveNotes,
                               decoration: const InputDecoration(
-                                hintText: 'Write down key formulas, theorems, and timestamps...',
+                                hintText: 'Write down key formulas, theorems, and timestamps (autosaved)...',
                                 border: InputBorder.none,
                                 enabledBorder: InputBorder.none,
                                 focusedBorder: InputBorder.none,

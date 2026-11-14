@@ -1,6 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
+import 'package:smartlearn_ai/core/utils/youtube_utils.dart';
 import 'package:smartlearn_ai/features/courses/data/course_repository.dart';
 import 'package:smartlearn_ai/core/constants/app_colors.dart';
 import 'package:smartlearn_ai/core/widgets/gradient_card.dart';
@@ -19,27 +23,70 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen> {
   late bool _isCompleted;
   final TextEditingController _noteController = TextEditingController();
   late YoutubePlayerController _playerController;
+  StreamSubscription<YoutubePlayerValue>? _stateSubscription;
+  late String _effectiveVideoId;
 
   @override
   void initState() {
     super.initState();
     _isCompleted = widget.lesson.isCompleted;
-    final videoId = widget.lesson.youtubeVideoId ?? 'aircAruvnKk';
+    _effectiveVideoId = YouTubeUtils.extractVideoId(widget.lesson.youtubeVideoId) ?? 'aircAruvnKk';
+    _loadSavedNotes();
+
     _playerController = YoutubePlayerController.fromVideoId(
-      videoId: videoId,
+      videoId: _effectiveVideoId,
       autoPlay: false,
       params: const YoutubePlayerParams(
         showControls: true,
         showFullscreenButton: true,
       ),
     );
+
+    _stateSubscription = _playerController.stream.listen((value) {
+      if (value.playerState == PlayerState.ended && !_isCompleted) {
+        _markCompletedAutomatically();
+      }
+    });
+  }
+
+  Future<void> _loadSavedNotes() async {
+    final prefs = await SharedPreferences.getInstance();
+    final saved = prefs.getString('smartlearn_lesson_notes_${widget.lesson.id}');
+    if (saved != null && mounted) {
+      _noteController.text = saved;
+    }
+  }
+
+  Future<void> _saveNotes(String text) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('smartlearn_lesson_notes_${widget.lesson.id}', text);
   }
 
   @override
   void dispose() {
+    _stateSubscription?.cancel();
     _playerController.close();
     _noteController.dispose();
     super.dispose();
+  }
+
+  void _markCompletedAutomatically() async {
+    setState(() {
+      _isCompleted = true;
+    });
+    await ref.read(courseRepositoryProvider).updateLessonProgress(
+          widget.lesson.id,
+          true,
+          widget.lesson.durationMinutes * 60,
+        );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('🎉 Video completed! Lesson marked as done (+50 XP)'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    }
   }
 
   void _toggleCompleted() async {
@@ -61,6 +108,19 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen> {
     }
   }
 
+  Future<void> _openExternalYouTube() async {
+    final url = Uri.parse(YouTubeUtils.getWatchUrl(_effectiveVideoId));
+    if (await canLaunchUrl(url)) {
+      await launchUrl(url, mode: LaunchMode.externalApplication);
+    } else {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not open YouTube app/browser')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -73,6 +133,11 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen> {
           appBar: AppBar(
             title: Text(widget.lesson.title, maxLines: 1, overflow: TextOverflow.ellipsis),
             actions: [
+              IconButton(
+                icon: const Icon(Icons.open_in_new),
+                tooltip: 'Open in YouTube App',
+                onPressed: _openExternalYouTube,
+              ),
               IconButton(
                 icon: Icon(
                   _isCompleted ? Icons.check_circle : Icons.check_circle_outline,
@@ -165,8 +230,9 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen> {
                           TextField(
                             controller: _noteController,
                             maxLines: 4,
+                            onChanged: _saveNotes,
                             decoration: const InputDecoration(
-                              hintText: 'Record key takeaways, formulas, or questions for your AI Tutor...',
+                              hintText: 'Record key takeaways, formulas, or questions for your AI Tutor (autosaved)...',
                             ),
                           ),
                           const SizedBox(height: 12),
