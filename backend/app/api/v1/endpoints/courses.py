@@ -10,6 +10,39 @@ from app.api.deps import get_current_user, get_current_active_teacher_or_admin
 
 router = APIRouter()
 
+SAMPLE_COURSES = [
+    {
+        "title": "Machine Learning & Deep Neural Networks",
+        "description": "Comprehensive course on statistical machine learning, loss functions, backpropagation, and transformer attention mechanisms.",
+        "level": "Intermediate",
+        "thumbnail_url": "https://images.unsplash.com/photo-1620712943543-bcc4688e7485?w=600&auto=format&fit=crop&q=80",
+        "rating": 4.9,
+        "enrollment_count": 1420,
+        "estimated_hours": 24.0,
+        "tags": "AI,Python,Machine Learning,Math"
+    },
+    {
+        "title": "Advanced Data Structures & Algorithms",
+        "description": "Master algorithmic problem solving, graph theory, dynamic programming, and amortized complexity for university exams.",
+        "level": "Advanced",
+        "thumbnail_url": "https://images.unsplash.com/photo-1516116211227-bbc15c544e68?w=600&auto=format&fit=crop&q=80",
+        "rating": 4.8,
+        "enrollment_count": 2180,
+        "estimated_hours": 32.0,
+        "tags": "Algorithms,Data Structures,CS"
+    },
+    {
+        "title": "Multivariable Calculus & Differential Equations",
+        "description": "Vector fields, surface integrals, Green's theorem, Fourier series, and linear systems of differential equations.",
+        "level": "Intermediate",
+        "thumbnail_url": "https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=600&auto=format&fit=crop&q=80",
+        "rating": 4.9,
+        "enrollment_count": 980,
+        "estimated_hours": 20.0,
+        "tags": "Math,Calculus,Physics"
+    }
+]
+
 @router.get("/", response_model=List[CourseResponse])
 def get_courses(
     search: Optional[str] = None,
@@ -24,10 +57,44 @@ def get_courses(
         query = query.filter(Course.category_id == category_id)
 
     courses = query.all()
+    
+    # If no courses exist yet, seed sample courses
+    if not courses:
+        # Check or create teacher
+        teacher = db.query(User).filter(User.role == "teacher").first()
+        if not teacher:
+            teacher = User(
+                email="teacher@smartlearn.ai",
+                hashed_password="mockhashedpassword",
+                full_name="Prof. Abebe Bekele",
+                role="teacher"
+            )
+            db.add(teacher)
+            db.commit()
+            db.refresh(teacher)
+            
+        for sc in SAMPLE_COURSES:
+            course = Course(
+                title=sc["title"],
+                description=sc["description"],
+                level=sc["level"],
+                thumbnail_url=sc["thumbnail_url"],
+                rating=sc["rating"],
+                enrollment_count=sc["enrollment_count"],
+                estimated_hours=sc["estimated_hours"],
+                tags=sc["tags"],
+                teacher_id=teacher.id,
+                is_published=True
+            )
+            db.add(course)
+        db.commit()
+        courses = db.query(Course).all()
+
     result = []
+    has_valid_user = current_user and hasattr(current_user, 'id')
     for c in courses:
         res = CourseResponse.model_validate(c)
-        if current_user:
+        if has_valid_user:
             enrollment = db.query(Enrollment).filter(Enrollment.course_id == c.id, Enrollment.student_id == current_user.id).first()
             res.is_enrolled = enrollment is not None
         result.append(res)
@@ -44,7 +111,12 @@ def create_course(
         description=course_in.description,
         level=course_in.level,
         category_id=course_in.category_id,
-        teacher_id=teacher.id,
+        thumbnail_url=course_in.thumbnail_url,
+        rating=course_in.rating,
+        estimated_hours=course_in.estimated_hours,
+        prerequisites=course_in.prerequisites,
+        tags=course_in.tags,
+        teacher_id=teacher.id if hasattr(teacher, 'id') else 1,
         is_published=True
     )
     db.add(course)
@@ -63,11 +135,10 @@ def get_course_detail(
         raise HTTPException(status_code=404, detail="Course not found")
 
     res = CourseResponse.model_validate(course)
-    if current_user:
+    if current_user and hasattr(current_user, 'id'):
         enrollment = db.query(Enrollment).filter(Enrollment.course_id == course_id, Enrollment.student_id == current_user.id).first()
         res.is_enrolled = enrollment is not None
 
-        # Calculate progress
         all_lessons = [l for m in course.modules for l in m.lessons]
         if all_lessons:
             lesson_ids = [l.id for l in all_lessons]
@@ -94,6 +165,7 @@ def enroll_course(
         return existing
 
     enrollment = Enrollment(student_id=current_user.id, course_id=course_id)
+    course.enrollment_count = (course.enrollment_count or 0) + 1
     db.add(enrollment)
     db.commit()
     db.refresh(enrollment)

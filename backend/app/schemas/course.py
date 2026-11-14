@@ -5,6 +5,7 @@ from datetime import datetime
 class CategoryBase(BaseModel):
     name: str
     description: Optional[str] = None
+    icon: Optional[str] = None
 
 class CategoryResponse(CategoryBase):
     id: int
@@ -17,6 +18,8 @@ class LessonBase(BaseModel):
     youtube_video_id: Optional[str] = None
     duration_minutes: int = 10
     order: int = 1
+    is_preview: bool = False
+    notes: Optional[str] = None
 
 class LessonCreate(LessonBase):
     module_id: int
@@ -29,6 +32,7 @@ class LessonResponse(LessonBase):
 
 class ModuleBase(BaseModel):
     title: str
+    description: Optional[str] = None
     order: int = 1
 
 class ModuleCreate(ModuleBase):
@@ -45,6 +49,12 @@ class CourseBase(BaseModel):
     description: str
     level: str = "Beginner"
     category_id: Optional[int] = None
+    thumbnail_url: Optional[str] = None
+    rating: float = 4.8
+    enrollment_count: int = 0
+    estimated_hours: float = 10.0
+    prerequisites: Optional[str] = None
+    tags: Optional[str] = None
 
 class CourseCreate(CourseBase):
     pass
@@ -65,6 +75,7 @@ class EnrollmentResponse(BaseModel):
     student_id: int
     enrolled_at: Optional[datetime] = None
     is_completed: bool = False
+    progress_percentage: float = 0.0
     model_config = ConfigDict(from_attributes=True)
 
 class LessonProgressUpdate(BaseModel):

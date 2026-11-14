@@ -78,14 +78,21 @@ class AcademicRepository {
   Future<List<SemesterModel>> getSemesters() async {
     try {
       final response = await _apiClient.dio.get('/academic/semesters');
-      final List data = response.data;
-      return data.map((s) => SemesterModel.fromJson(s)).toList();
-    } on DioException catch (_) {
-      return [
-        SemesterModel(id: 1, semesterName: 'Fall 2024', academicYear: '2024/2025', gpa: 3.80, totalCredits: 18.0),
-        SemesterModel(id: 2, semesterName: 'Spring 2025', academicYear: '2024/2025', gpa: 3.90, totalCredits: 16.0),
-      ];
+      if (response.data is List) {
+        final List data = response.data as List;
+        return data.map((s) => SemesterModel.fromJson(s as Map<String, dynamic>)).toList();
+      }
+      return _getMockSemesters();
+    } catch (_) {
+      return _getMockSemesters();
     }
+  }
+
+  List<SemesterModel> _getMockSemesters() {
+    return [
+      SemesterModel(id: 1, semesterName: 'Fall 2024', academicYear: '2024/2025', gpa: 3.80, totalCredits: 18.0),
+      SemesterModel(id: 2, semesterName: 'Spring 2025', academicYear: '2024/2025', gpa: 3.90, totalCredits: 16.0),
+    ];
   }
 
   Future<SemesterModel> saveSemester({

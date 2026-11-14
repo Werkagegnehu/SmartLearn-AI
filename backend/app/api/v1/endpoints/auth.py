@@ -10,6 +10,12 @@ router = APIRouter()
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def register(user_in: UserCreate, db: Session = Depends(get_db)):
+    if user_in.role.lower() == "admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Administrator accounts cannot be created via public registration."
+        )
+
     existing_user = db.query(User).filter(User.email == user_in.email).first()
     if existing_user:
         raise HTTPException(
@@ -23,6 +29,9 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)):
         full_name=user_in.full_name,
         hashed_password=hashed_pwd,
         role=user_in.role,
+        education_level=user_in.education_level,
+        grade_or_year=user_in.grade_or_year,
+        department=user_in.department,
         is_active=True,
         is_verified=False
     )

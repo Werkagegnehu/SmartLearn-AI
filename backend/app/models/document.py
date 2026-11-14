@@ -8,10 +8,18 @@ class Document(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     title = Column(String, nullable=False)
-    category = Column(String, default="General")
+    author = Column(String, default="Unknown", nullable=False)
+    category = Column(String, default="General") # e.g. Textbook, Lecture Notes, Exam Papers, Reference
+    description = Column(Text, nullable=True)
+    cover_image_url = Column(String, nullable=True)
     file_path = Column(String, nullable=False)
     file_size_mb = Column(Float, default=1.0)
     pages_count = Column(Integer, default=1)
+    language = Column(String, default="en") # en, am, om, ti
+    is_book = Column(Boolean, default=False)
+    is_public = Column(Boolean, default=True)
+    rating = Column(Float, default=4.9)
+    download_count = Column(Integer, default=0)
     uploader_id = Column(Integer, ForeignKey("users.id"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 

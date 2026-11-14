@@ -30,14 +30,14 @@ class LessonModel {
 
   factory LessonModel.fromJson(Map<String, dynamic> json) {
     return LessonModel(
-      id: json['id'],
-      moduleId: json['module_id'],
-      title: json['title'],
-      content: json['content'],
-      youtubeUrl: json['youtube_url'],
-      youtubeVideoId: json['youtube_video_id'],
-      durationMinutes: json['duration_minutes'] ?? 10,
-      isCompleted: json['is_completed'] ?? false,
+      id: json['id'] as int? ?? 0,
+      moduleId: json['module_id'] as int? ?? 0,
+      title: json['title'] as String? ?? 'Lesson',
+      content: json['content'] as String?,
+      youtubeUrl: json['youtube_url'] as String?,
+      youtubeVideoId: json['youtube_video_id'] as String?,
+      durationMinutes: json['duration_minutes'] as int? ?? 10,
+      isCompleted: json['is_completed'] as bool? ?? false,
     );
   }
 }
@@ -60,11 +60,11 @@ class ModuleModel {
   factory ModuleModel.fromJson(Map<String, dynamic> json) {
     var rawLessons = json['lessons'] as List? ?? [];
     return ModuleModel(
-      id: json['id'],
-      courseId: json['course_id'],
-      title: json['title'],
-      order: json['order'] ?? 1,
-      lessons: rawLessons.map((l) => LessonModel.fromJson(l)).toList(),
+      id: json['id'] as int? ?? 0,
+      courseId: json['course_id'] as int? ?? 0,
+      title: json['title'] as String? ?? 'Module',
+      order: json['order'] as int? ?? 1,
+      lessons: rawLessons.map((l) => LessonModel.fromJson(l as Map<String, dynamic>)).toList(),
     );
   }
 }
@@ -74,6 +74,11 @@ class CourseModel {
   final String title;
   final String description;
   final String level;
+  final String? thumbnailUrl;
+  final double rating;
+  final int enrollmentCount;
+  final double estimatedHours;
+  final String? tags;
   final bool isPublished;
   final bool isEnrolled;
   final double progressPercentage;
@@ -84,6 +89,11 @@ class CourseModel {
     required this.title,
     required this.description,
     required this.level,
+    this.thumbnailUrl,
+    this.rating = 4.8,
+    this.enrollmentCount = 0,
+    this.estimatedHours = 10.0,
+    this.tags,
     required this.isPublished,
     this.isEnrolled = false,
     this.progressPercentage = 0.0,
@@ -93,14 +103,19 @@ class CourseModel {
   factory CourseModel.fromJson(Map<String, dynamic> json) {
     var rawModules = json['modules'] as List? ?? [];
     return CourseModel(
-      id: json['id'],
-      title: json['title'],
-      description: json['description'],
-      level: json['level'] ?? 'Beginner',
-      isPublished: json['is_published'] ?? true,
-      isEnrolled: json['is_enrolled'] ?? false,
+      id: json['id'] as int? ?? 0,
+      title: json['title'] as String? ?? 'Course',
+      description: json['description'] as String? ?? '',
+      level: json['level'] as String? ?? 'Beginner',
+      thumbnailUrl: json['thumbnail_url'] as String?,
+      rating: (json['rating'] as num?)?.toDouble() ?? 4.8,
+      enrollmentCount: json['enrollment_count'] as int? ?? 120,
+      estimatedHours: (json['estimated_hours'] as num?)?.toDouble() ?? 10.0,
+      tags: json['tags'] as String?,
+      isPublished: json['is_published'] as bool? ?? true,
+      isEnrolled: json['is_enrolled'] as bool? ?? false,
       progressPercentage: (json['progress_percentage'] as num?)?.toDouble() ?? 0.0,
-      modules: rawModules.map((m) => ModuleModel.fromJson(m)).toList(),
+      modules: rawModules.map((m) => ModuleModel.fromJson(m as Map<String, dynamic>)).toList(),
     );
   }
 }
@@ -116,10 +131,12 @@ class CourseRepository {
         '/courses',
         queryParameters: search != null && search.isNotEmpty ? {'search': search} : null,
       );
-      final List data = response.data;
-      return data.map((json) => CourseModel.fromJson(json)).toList();
-    } on DioException catch (_) {
-      // Fallback mock data for offline/demo if server is not reachable
+      if (response.data is List) {
+        final List data = response.data as List;
+        return data.map((json) => CourseModel.fromJson(json as Map<String, dynamic>)).toList();
+      }
+      return _getMockCourses();
+    } catch (_) {
       return _getMockCourses();
     }
   }
@@ -127,8 +144,11 @@ class CourseRepository {
   Future<CourseModel> getCourseDetail(int courseId) async {
     try {
       final response = await _apiClient.dio.get('/courses/$courseId');
-      return CourseModel.fromJson(response.data);
-    } on DioException catch (_) {
+      if (response.data is Map) {
+        return CourseModel.fromJson(response.data as Map<String, dynamic>);
+      }
+      return _getMockCourses().firstWhere((c) => c.id == courseId, orElse: () => _getMockCourses().first);
+    } catch (_) {
       return _getMockCourses().firstWhere((c) => c.id == courseId, orElse: () => _getMockCourses().first);
     }
   }
@@ -155,9 +175,14 @@ class CourseRepository {
     return [
       CourseModel(
         id: 1,
-        title: 'Advanced Machine Learning & AI',
-        description: 'Comprehensive guide to Neural Networks, Deep Learning, Transformer models, and PyTorch.',
-        level: 'Advanced',
+        title: 'Machine Learning & Deep Neural Networks',
+        description: 'Comprehensive curriculum covering gradient descent, loss functions, PyTorch architectures, transformers, and academic exam problem solving.',
+        level: 'Intermediate',
+        thumbnailUrl: 'https://images.unsplash.com/photo-1620712943543-bcc4688e7485?w=600&auto=format&fit=crop&q=80',
+        rating: 4.9,
+        enrollmentCount: 1420,
+        estimatedHours: 24.0,
+        tags: 'AI,Python,ML',
         isPublished: true,
         isEnrolled: true,
         progressPercentage: 45.0,
@@ -194,9 +219,14 @@ class CourseRepository {
       ),
       CourseModel(
         id: 2,
-        title: 'Full-Stack Flutter & FastAPI Architecture',
-        description: 'Build production-ready cross-platform mobile apps connected to FastAPI backends.',
-        level: 'Intermediate',
+        title: 'Advanced Data Structures & Algorithms',
+        description: 'University-level analysis of algorithms, amortized complexity, graph theory (Dijkstra, Bellman-Ford), and dynamic programming.',
+        level: 'Advanced',
+        thumbnailUrl: 'https://images.unsplash.com/photo-1516116211227-bbc15c544e68?w=600&auto=format&fit=crop&q=80',
+        rating: 4.8,
+        enrollmentCount: 2180,
+        estimatedHours: 32.0,
+        tags: 'Algorithms,Data Structures',
         isPublished: true,
         isEnrolled: false,
         progressPercentage: 0.0,
@@ -204,9 +234,14 @@ class CourseRepository {
       ),
       CourseModel(
         id: 3,
-        title: 'PostgreSQL 18, pgvector & RAG Systems',
-        description: 'Master vector embeddings, similarity search, and Retrieval-Augmented Generation.',
-        level: 'Advanced',
+        title: 'Multivariable Calculus & Differential Equations',
+        description: 'Rigorous mathematical derivations of Green\'s theorem, Stokes\' theorem, Laplace transforms, and boundary value problems.',
+        level: 'Intermediate',
+        thumbnailUrl: 'https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=600&auto=format&fit=crop&q=80',
+        rating: 4.9,
+        enrollmentCount: 980,
+        estimatedHours: 20.0,
+        tags: 'Calculus,Mathematics',
         isPublished: true,
         isEnrolled: true,
         progressPercentage: 70.0,

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:smartlearn_ai/core/theme/app_theme.dart';
 import 'package:smartlearn_ai/core/theme/theme_provider.dart';
 import 'package:smartlearn_ai/core/localization/language_provider.dart';
+import 'package:smartlearn_ai/core/localization/app_localizations_delegates.dart';
 import 'package:smartlearn_ai/features/auth/presentation/auth_provider.dart';
-import 'package:smartlearn_ai/features/auth/presentation/login_screen.dart';
+import 'package:smartlearn_ai/features/auth/presentation/splash_screen.dart';
 import 'package:smartlearn_ai/features/main_scaffold.dart';
 
 void main() {
@@ -21,16 +21,16 @@ class SmartLearnApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final themeMode = ref.watch(themeModeProvider);
+    final appearance = ref.watch(appearanceSettingsProvider);
     final locale = ref.watch(languageProvider);
     final authState = ref.watch(authStateProvider);
 
     return MaterialApp(
       title: 'SmartLearn AI',
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.lightTheme,
-      darkTheme: AppTheme.darkTheme,
-      themeMode: themeMode,
+      theme: appearance.buildThemeData(Brightness.light),
+      darkTheme: appearance.buildThemeData(Brightness.dark),
+      themeMode: appearance.themeMode,
       locale: locale,
       supportedLocales: const [
         Locale('en', ''), // English
@@ -39,10 +39,22 @@ class SmartLearnApp extends ConsumerWidget {
         Locale('ti', ''), // Tigrinya
       ],
       localizationsDelegates: const [
+        FallbackMaterialLocalizationsDelegate(),
+        FallbackCupertinoLocalizationsDelegate(),
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
+      localeResolutionCallback: (deviceLocale, supportedLocales) {
+        if (deviceLocale != null) {
+          for (final supported in supportedLocales) {
+            if (supported.languageCode == deviceLocale.languageCode) {
+              return supported;
+            }
+          }
+        }
+        return const Locale('en', '');
+      },
       home: _buildHome(authState.status),
     );
   }
@@ -52,7 +64,7 @@ class SmartLearnApp extends ConsumerWidget {
       case AuthStatus.authenticated:
         return const MainScaffold();
       case AuthStatus.unauthenticated:
-        return const LoginScreen();
+        return const SplashScreen();
       case AuthStatus.loading:
       case AuthStatus.initial:
         return const Scaffold(

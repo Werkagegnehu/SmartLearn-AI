@@ -1,7 +1,14 @@
-from sqlalchemy import Column, Integer, String, Text, ForeignKey
+from sqlalchemy import Column, Integer, String, Text, ForeignKey, JSON
 from sqlalchemy.orm import relationship
-from pgvector.sqlalchemy import Vector
 from app.database.session import Base
+from app.core.config import settings
+
+# Resilient Vector definition for PostgreSQL pgvector with SQLite fallback
+try:
+    from pgvector.sqlalchemy import Vector
+    EmbeddingType = Vector(1536)
+except Exception:
+    EmbeddingType = JSON
 
 class DocumentChunk(Base):
     __tablename__ = "document_chunks"
@@ -12,7 +19,7 @@ class DocumentChunk(Base):
     chunk_index = Column(Integer, default=0)
     text_content = Column(Text, nullable=False)
 
-    # 1536 is standard for OpenAI text-embedding-3-small/ada-002
-    embedding = Column(Vector(1536), nullable=True)
+    # 1536 is standard for modern text-embedding models (OpenAI/Gemini/Claude)
+    embedding = Column(EmbeddingType, nullable=True)
 
     document = relationship("Document")

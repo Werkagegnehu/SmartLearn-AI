@@ -9,24 +9,109 @@ from app.api.deps import get_current_user
 
 router = APIRouter()
 
+SAMPLE_LIBRARY = [
+    {
+        "title": "Artificial Intelligence: A Modern Approach",
+        "author": "Stuart Russell & Peter Norvig",
+        "category": "Computer Science",
+        "description": "The quintessential textbook on AI, covering search algorithms, machine learning, deep learning, logic, and multi-agent systems.",
+        "cover_image_url": "https://images.unsplash.com/photo-1620712943543-bcc4688e7485?w=500&auto=format&fit=crop&q=80",
+        "file_path": "https://raw.githubusercontent.com/pdf-association/pdf-samples/master/general/sample.pdf",
+        "file_size_mb": 14.2,
+        "pages_count": 1152,
+        "is_book": True,
+        "rating": 4.9,
+        "download_count": 8920,
+        "language": "en"
+    },
+    {
+        "title": "Introduction to Algorithms (CLRS 4th Edition)",
+        "author": "Thomas H. Cormen et al.",
+        "category": "Computer Science",
+        "description": "Comprehensive reference and core syllabus book for algorithms, graphs, dynamic programming, and complexity classes.",
+        "cover_image_url": "https://images.unsplash.com/photo-1516116211227-bbc15c544e68?w=500&auto=format&fit=crop&q=80",
+        "file_path": "https://raw.githubusercontent.com/pdf-association/pdf-samples/master/general/sample.pdf",
+        "file_size_mb": 22.8,
+        "pages_count": 1312,
+        "is_book": True,
+        "rating": 5.0,
+        "download_count": 12400,
+        "language": "en"
+    },
+    {
+        "title": "Calculus: Early Transcendentals",
+        "author": "James Stewart",
+        "category": "Mathematics",
+        "description": "Master single and multivariable calculus, limits, derivatives, integration, and differential equations.",
+        "cover_image_url": "https://images.unsplash.com/photo-1635070041078-e363dbe005cb?w=500&auto=format&fit=crop&q=80",
+        "file_path": "https://raw.githubusercontent.com/pdf-association/pdf-samples/master/general/sample.pdf",
+        "file_size_mb": 18.5,
+        "pages_count": 960,
+        "is_book": True,
+        "rating": 4.8,
+        "download_count": 7650,
+        "language": "en"
+    },
+    {
+        "title": "Python for Data Analysis & Scientific Computing",
+        "author": "Wes McKinney",
+        "category": "Data Science",
+        "description": "Data wrangling, NumPy arrays, pandas dataframes, and visualization with Matplotlib and Seaborn.",
+        "cover_image_url": "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=500&auto=format&fit=crop&q=80",
+        "file_path": "https://raw.githubusercontent.com/pdf-association/pdf-samples/master/general/sample.pdf",
+        "file_size_mb": 9.4,
+        "pages_count": 550,
+        "is_book": True,
+        "rating": 4.7,
+        "download_count": 15200,
+        "language": "en"
+    }
+]
+
 @router.get("/", response_model=List[DocumentResponse])
 def get_documents(
     search: Optional[str] = None,
     category: Optional[str] = None,
+    is_book: Optional[bool] = None,
     db: Session = Depends(get_db),
     current_user: Optional[User] = Depends(get_current_user)
 ):
     query = db.query(Document)
     if search:
-        query = query.filter(Document.title.ilike(f"%{search}%"))
-    if category:
+        query = query.filter(Document.title.ilike(f"%{search}%") | Document.author.ilike(f"%{search}%"))
+    if category and category != "All":
         query = query.filter(Document.category == category)
+    if is_book is not None:
+        query = query.filter(Document.is_book == is_book)
 
     docs = query.all()
+    
+    # If database has no documents yet, seed sample library
+    if not docs:
+        for item in SAMPLE_LIBRARY:
+            new_doc = Document(
+                title=item["title"],
+                author=item["author"],
+                category=item["category"],
+                description=item["description"],
+                cover_image_url=item["cover_image_url"],
+                file_path=item["file_path"],
+                file_size_mb=item["file_size_mb"],
+                pages_count=item["pages_count"],
+                is_book=item["is_book"],
+                rating=item["rating"],
+                download_count=item["download_count"],
+                language=item["language"]
+            )
+            db.add(new_doc)
+        db.commit()
+        docs = db.query(Document).all()
+
     result = []
+    has_valid_user = current_user and hasattr(current_user, 'id')
     for d in docs:
         res = DocumentResponse.model_validate(d)
-        if current_user:
+        if has_valid_user:
             prog = db.query(DocumentReadingProgress).filter(
                 DocumentReadingProgress.document_id == d.id,
                 DocumentReadingProgress.student_id == current_user.id
@@ -46,11 +131,18 @@ def create_document(
 ):
     doc = Document(
         title=doc_in.title,
+        author=doc_in.author,
         category=doc_in.category,
+        description=doc_in.description,
+        cover_image_url=doc_in.cover_image_url,
         file_path=doc_in.file_path,
         file_size_mb=doc_in.file_size_mb,
         pages_count=doc_in.pages_count,
-        uploader_id=current_user.id
+        is_book=doc_in.is_book,
+        is_public=doc_in.is_public,
+        rating=doc_in.rating,
+        language=doc_in.language,
+        uploader_id=current_user.id if hasattr(current_user, 'id') else None
     )
     db.add(doc)
     db.commit()

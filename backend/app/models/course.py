@@ -9,6 +9,7 @@ class CourseCategory(Base):
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String, unique=True, nullable=False)
     description = Column(Text, nullable=True)
+    icon = Column(String, nullable=True)
 
     courses = relationship("Course", back_populates="category")
 
@@ -22,6 +23,12 @@ class Course(Base):
     teacher_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     level = Column(String, default="Beginner") # Beginner, Intermediate, Advanced
     is_published = Column(Boolean, default=True)
+    thumbnail_url = Column(String, nullable=True)
+    rating = Column(Float, default=4.8)
+    enrollment_count = Column(Integer, default=0)
+    estimated_hours = Column(Float, default=10.0)
+    prerequisites = Column(Text, nullable=True)
+    tags = Column(String, nullable=True) # comma-separated
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     category = relationship("CourseCategory", back_populates="courses")
@@ -35,6 +42,7 @@ class Module(Base):
     id = Column(Integer, primary_key=True, index=True)
     course_id = Column(Integer, ForeignKey("courses.id"), nullable=False)
     title = Column(String, nullable=False)
+    description = Column(Text, nullable=True)
     order = Column(Integer, default=1)
 
     course = relationship("Course", back_populates="modules")
@@ -51,6 +59,8 @@ class Lesson(Base):
     youtube_video_id = Column(String, nullable=True)
     duration_minutes = Column(Integer, default=10)
     order = Column(Integer, default=1)
+    is_preview = Column(Boolean, default=False)
+    notes = Column(Text, nullable=True)
 
     module = relationship("Module", back_populates="lessons")
     progress_records = relationship("LessonProgress", back_populates="lesson", cascade="all, delete-orphan")
@@ -63,6 +73,7 @@ class Enrollment(Base):
     course_id = Column(Integer, ForeignKey("courses.id"), nullable=False)
     enrolled_at = Column(DateTime(timezone=True), server_default=func.now())
     is_completed = Column(Boolean, default=False)
+    progress_percentage = Column(Float, default=0.0)
 
     course = relationship("Course", back_populates="enrollments")
     student = relationship("User")

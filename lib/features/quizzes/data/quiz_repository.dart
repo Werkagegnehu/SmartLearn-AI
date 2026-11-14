@@ -128,9 +128,12 @@ class QuizRepository {
         params['course_id'] = courseId;
       }
       final response = await _apiClient.dio.get('/quizzes', queryParameters: params.isEmpty ? null : params);
-      final List data = response.data;
-      return data.map((q) => QuizModel.fromJson(q)).toList();
-    } on DioException catch (_) {
+      if (response.data is List) {
+        final List data = response.data as List;
+        return data.map((q) => QuizModel.fromJson(q as Map<String, dynamic>)).toList();
+      }
+      return _getMockQuizzes();
+    } catch (_) {
       return _getMockQuizzes();
     }
   }
@@ -138,8 +141,11 @@ class QuizRepository {
   Future<QuizModel> getQuizDetail(int quizId) async {
     try {
       final response = await _apiClient.dio.get('/quizzes/$quizId');
-      return QuizModel.fromJson(response.data);
-    } on DioException catch (_) {
+      if (response.data is Map) {
+        return QuizModel.fromJson(response.data as Map<String, dynamic>);
+      }
+      return _getMockQuizzes().firstWhere((q) => q.id == quizId, orElse: () => _getMockQuizzes().first);
+    } catch (_) {
       return _getMockQuizzes().firstWhere((q) => q.id == quizId, orElse: () => _getMockQuizzes().first);
     }
   }
@@ -153,20 +159,22 @@ class QuizRepository {
       final response = await _apiClient.dio.post('/quizzes/$quizId/submit', data: {
         'answers': formattedAnswers,
       });
-      return QuizAttemptResultModel.fromJson(response.data);
-    } on DioException catch (_) {
-      int totalQuestions = 2;
-      int correct = selectedAnswers.length;
-      double percentage = (correct / totalQuestions) * 100;
-      return QuizAttemptResultModel(
-        id: 999,
-        quizId: quizId,
-        score: correct * 10.0,
-        maxScore: totalQuestions * 10.0,
-        percentage: percentage,
-        isPassed: percentage >= 70,
-      );
-    }
+      if (response.data is Map) {
+        return QuizAttemptResultModel.fromJson(response.data as Map<String, dynamic>);
+      }
+    } catch (_) {}
+
+    int totalQuestions = 2;
+    int correct = selectedAnswers.length;
+    double percentage = (correct / totalQuestions) * 100;
+    return QuizAttemptResultModel(
+      id: 999,
+      quizId: quizId,
+      score: correct * 10.0,
+      maxScore: totalQuestions * 10.0,
+      percentage: percentage,
+      isPassed: percentage >= 70,
+    );
   }
 
   List<QuizModel> _getMockQuizzes() {

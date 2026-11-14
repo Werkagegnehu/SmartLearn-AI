@@ -5,6 +5,8 @@ import 'package:smartlearn_ai/features/auth/data/auth_repository.dart';
 import 'package:smartlearn_ai/features/auth/presentation/auth_provider.dart';
 import 'package:smartlearn_ai/main.dart';
 
+import 'package:smartlearn_ai/core/storage/secure_storage.dart';
+
 void main() {
   testWidgets('SmartLearnApp smoke test', (WidgetTester tester) async {
     await tester.pumpWidget(
@@ -16,7 +18,7 @@ void main() {
       ),
     );
 
-    await tester.pumpAndSettle();
+    await tester.pumpAndSettle(const Duration(seconds: 2));
 
     expect(find.byType(MaterialApp), findsOneWidget);
   });
@@ -29,6 +31,9 @@ class FakeAuthNotifier extends AuthNotifier {
 }
 
 class FakeAuthRepository implements AuthRepository {
+  @override
+  SecureStorageService get storage => SecureStorageService();
+
   @override
   Future<UserAuthModel> getCurrentUser() async {
     throw Exception('Not logged in');
@@ -43,7 +48,15 @@ class FakeAuthRepository implements AuthRepository {
   Future<void> logout() async {}
 
   @override
-  Future<UserAuthModel> register({required String email, required String password, required String fullName, required String role}) async {
+  Future<UserAuthModel> register({
+    required String email, 
+    required String password, 
+    required String fullName, 
+    required String role,
+    String? educationLevel,
+    String? gradeOrYear,
+    String? department,
+  }) async {
     return UserAuthModel(id: 1, email: email, fullName: fullName, role: role, isActive: true);
   }
 }

@@ -1,13 +1,27 @@
 from fastapi import APIRouter
-from app.api.v1.endpoints import auth, users, courses, documents, quizzes, academic, ai, rag, study
+from app.api.v1.endpoints import (
+    auth,
+    users,
+    courses,
+    documents,
+    quizzes,
+    academic,
+    ai,
+    rag,
+    study,
+    videos,
+    analytics,
+)
 
 api_router = APIRouter()
 api_router.include_router(auth.router, prefix="/auth", tags=["Authentication"])
 api_router.include_router(users.router, prefix="/users", tags=["Users"])
 api_router.include_router(courses.router, prefix="/courses", tags=["Courses"])
 api_router.include_router(documents.router, prefix="/documents", tags=["Documents & Library"])
+api_router.include_router(videos.router, prefix="/videos", tags=["Videos & YouTube Learning"])
 api_router.include_router(quizzes.router, prefix="/quizzes", tags=["Quizzes & Exams"])
 api_router.include_router(academic.router, prefix="/academic", tags=["Academic & GPA"])
 api_router.include_router(ai.router, prefix="/ai", tags=["AI Assistant Center"])
 api_router.include_router(rag.router, prefix="/rag", tags=["RAG & Vector Search"])
 api_router.include_router(study.router, prefix="/study", tags=["Study Planner & Flashcards"])
+api_router.include_router(analytics.router, prefix="/analytics", tags=["Learning Analytics & Track"])
