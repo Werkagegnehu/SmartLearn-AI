@@ -15,9 +15,12 @@ class UserAuthModel {
   final String email;
   final String fullName;
   final String role;
+  final String? institution;
   final String? educationLevel;
   final String? gradeOrYear;
   final String? department;
+  final String? qualification;
+  final String? avatarUrl;
   final bool isActive;
 
   UserAuthModel({
@@ -25,9 +28,12 @@ class UserAuthModel {
     required this.email,
     required this.fullName,
     required this.role,
+    this.institution,
     this.educationLevel,
     this.gradeOrYear,
     this.department,
+    this.qualification,
+    this.avatarUrl,
     required this.isActive,
   });
 
@@ -37,9 +43,12 @@ class UserAuthModel {
       email: json['email'] ?? 'student@smartlearn.ai',
       fullName: json['full_name'] ?? 'Student',
       role: json['role'] ?? 'student',
+      institution: json['institution'],
       educationLevel: json['education_level'],
       gradeOrYear: json['grade_or_year'],
       department: json['department'],
+      qualification: json['qualification'],
+      avatarUrl: json['avatar_url'],
       isActive: json['is_active'] ?? true,
     );
   }
@@ -49,9 +58,12 @@ class UserAuthModel {
     'email': email,
     'full_name': fullName,
     'role': role,
+    'institution': institution,
     'education_level': educationLevel,
     'grade_or_year': gradeOrYear,
     'department': department,
+    'qualification': qualification,
+    'avatar_url': avatarUrl,
     'is_active': isActive,
   };
 }
@@ -168,22 +180,31 @@ class AuthRepository {
     required String password,
     required String fullName,
     required String role,
+    String? institution,
     String? educationLevel,
     String? gradeOrYear,
     String? department,
+    String? qualification,
   }) async {
     try {
       await _apiClient.dio.post('/auth/register', data: {
         'email': email.trim(),
         'password': password,
         'full_name': fullName.trim(),
-        'role': role,
+        'role': role.toLowerCase().trim(),
+        'institution': institution,
         'education_level': educationLevel,
         'grade_or_year': gradeOrYear,
         'department': department,
+        'qualification': qualification,
       });
-    } catch (_) {
-      // Backend might be offline; continue to register locally
+    } on DioException catch (dioErr) {
+      if (dioErr.response?.data is Map && dioErr.response?.data['detail'] != null) {
+        throw Exception(dioErr.response?.data['detail']);
+      }
+      // If server unreachable, proceed with local profile
+    } catch (e) {
+      if (e is! DioException) rethrow;
     }
 
     // Save and return local profile
@@ -191,10 +212,12 @@ class AuthRepository {
       id: DateTime.now().millisecondsSinceEpoch % 10000,
       email: email.trim(),
       fullName: fullName.trim(),
-      role: role,
+      role: role.toLowerCase().trim(),
+      institution: institution,
       educationLevel: educationLevel ?? 'University',
       gradeOrYear: gradeOrYear ?? 'Year 1',
       department: department ?? 'General Studies',
+      qualification: qualification,
       isActive: true,
     );
 

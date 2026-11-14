@@ -10,17 +10,18 @@ router = APIRouter()
 
 @router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
 def register(user_in: UserCreate, db: Session = Depends(get_db)):
-    if user_in.role.lower() == "admin":
+    role = (user_in.role or "student").strip().lower()
+    if role not in ["student", "teacher"]:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Administrator accounts cannot be created via public registration."
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Public registration is strictly permitted for 'student' and 'teacher' roles only. Administrator accounts cannot be registered publicly."
         )
 
     existing_user = db.query(User).filter(User.email == user_in.email).first()
     if existing_user:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Email already registered with SmartLearn AI."
+            detail="An account with this email already exists."
         )
 
     hashed_pwd = get_password_hash(user_in.password)
@@ -28,10 +29,16 @@ def register(user_in: UserCreate, db: Session = Depends(get_db)):
         email=user_in.email,
         full_name=user_in.full_name,
         hashed_password=hashed_pwd,
-        role=user_in.role,
+        role=role,
+        institution=user_in.institution,
         education_level=user_in.education_level,
         grade_or_year=user_in.grade_or_year,
         department=user_in.department,
+        qualification=user_in.qualification,
+        avatar_url=user_in.avatar_url,
+        bio=user_in.bio,
+        phone=user_in.phone,
+        preferred_language=user_in.preferred_language or "en",
         is_active=True,
         is_verified=False
     )
@@ -46,11 +53,11 @@ def login(login_in: UserLogin, db: Session = Depends(get_db)):
     if not user or not verify_password(login_in.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect email or password",
+            detail="Invalid email or password. Please check your credentials.",
             headers={"WWW-Authenticate": "Bearer"},
         )
     if not user.is_active:
-        raise HTTPException(status_code=400, detail="Inactive user account")
+        raise HTTPException(status_code=400, detail="This account has been deactivated. Contact support.")
 
     access_token = create_access_token(subject=user.id, role=user.role)
     refresh_token = create_refresh_token(subject=user.id, role=user.role)
@@ -58,9 +65,21 @@ def login(login_in: UserLogin, db: Session = Depends(get_db)):
     return {
         "access_token": access_token,
         "refresh_token": refresh_token,
-        "token_type": "bearer"
+        "token_type": "bearer",
+        "role": user.role,
+        "user_id": user.id,
     }
 
 @router.get("/me", response_model=UserResponse)
 def get_me(current_user: User = Depends(get_current_user)):
     return current_user
+
+@router.post("/forgot-password")
+def forgot_password(payload: dict, db: Session = Depends(get_db)):
+    email = payload.get("email", "").lower().strip()
+    user = db.query(User).filter(User.email == email).first()
+    # Always return a friendly message even if email is not found to prevent user enumeration
+    return {
+        "message": f"If an account is associated with {email}, instructions to reset your password have been dispatched.",
+        "success": True
+    }

@@ -30,6 +30,8 @@ app.dependency_overrides[get_db] = override_get_db
 client = TestClient(app)
 
 def test_quiz_grading_flow():
+    app.dependency_overrides[get_db] = override_get_db
+    Base.metadata.create_all(bind=engine)
     # Setup test quiz in DB
     db = TestingSessionLocal()
     quiz = Quiz(title="AI & Machine Learning Assessment", time_limit_minutes=10, pass_percentage=50.0)
@@ -44,6 +46,10 @@ def test_quiz_grading_flow():
     opt2 = QuizOption(question_id=q1.id, option_text="Initialize weights randomly", is_correct=False)
     db.add_all([opt1, opt2])
     db.commit()
+    quiz_id = quiz.id
+    q1_id = q1.id
+    opt1_id = opt1.id
+    db.close()
 
     # Register & Login Student
     s_res = client.post("/api/v1/auth/register", json={"email": "examinee@smartlearn.ai", "full_name": "Examinee", "password": "pass123password", "role": "student"})
@@ -52,8 +58,8 @@ def test_quiz_grading_flow():
 
     # Submit Correct Answer
     sub_res = client.post(
-        f"/api/v1/quizzes/{quiz.id}/submit",
-        json={"answers": [{"question_id": q1.id, "selected_option_id": opt1.id}]},
+        f"/api/v1/quizzes/{quiz_id}/submit",
+        json={"answers": [{"question_id": q1_id, "selected_option_id": opt1_id}]},
         headers=headers
     )
     assert sub_res.status_code == 200

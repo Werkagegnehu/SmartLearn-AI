@@ -4,7 +4,6 @@ import 'package:smartlearn_ai/core/localization/language_provider.dart';
 import 'package:smartlearn_ai/core/constants/app_colors.dart';
 import 'package:smartlearn_ai/core/widgets/app_logo.dart';
 import 'package:smartlearn_ai/core/widgets/animated_pressable.dart';
-import 'package:smartlearn_ai/core/widgets/gradient_card.dart';
 import 'package:smartlearn_ai/features/auth/presentation/login_screen.dart';
 import 'package:smartlearn_ai/features/auth/presentation/register_screen.dart';
 
@@ -26,14 +25,14 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
     super.initState();
     _animController = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1000),
+      duration: const Duration(milliseconds: 900),
     );
     _fadeAnimation = CurvedAnimation(
       parent: _animController,
       curve: Curves.easeOut,
     );
     _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.08),
+      begin: const Offset(0, 0.06),
       end: Offset.zero,
     ).animate(CurvedAnimation(
       parent: _animController,
@@ -67,7 +66,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    AppColors.primary.withOpacity(0.4),
+                    AppColors.primary.withValues(alpha: 0.35),
                     Colors.transparent,
                   ],
                 ),
@@ -84,7 +83,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   colors: [
-                    AppColors.secondary.withOpacity(0.35),
+                    AppColors.secondary.withValues(alpha: 0.3),
                     Colors.transparent,
                   ],
                 ),
@@ -100,7 +99,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
                 child: ListView(
                   padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
                   children: [
-                    // Top Bar with Language Selector
+                    // Top Bar with Logo & Language Selector
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
@@ -123,9 +122,9 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
                           decoration: BoxDecoration(
-                            color: Colors.white.withOpacity(0.1),
+                            color: Colors.white.withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(16),
-                            border: Border.all(color: Colors.white.withOpacity(0.2)),
+                            border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
                           ),
                           child: DropdownButton<String>(
                             value: currentLocale.languageCode,
@@ -148,16 +147,16 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
                         ),
                       ],
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 24),
 
-                    // 3D Hero Illustration Card
+                    // Educational Hero Card
                     Container(
-                      height: 230,
+                      height: 220,
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(24),
                         boxShadow: [
                           BoxShadow(
-                            color: AppColors.primary.withOpacity(0.35),
+                            color: AppColors.primary.withValues(alpha: 0.25),
                             blurRadius: 24,
                             offset: const Offset(0, 8),
                           ),
@@ -171,16 +170,16 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
                             Image.asset(
                               'assets/images/welcome_hero.jpg',
                               fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => Container(
+                              errorBuilder: (_, __, ___) => const DecoratedBox(
                                 decoration: BoxDecoration(
                                   gradient: AppColors.primaryGradient,
                                 ),
-                                child: const Center(
+                                child: Center(
                                   child: Icon(Icons.psychology, size: 80, color: Colors.white),
                                 ),
                               ),
                             ),
-                            // Gradient Vignette Overlay
+                            // Vignette
                             Container(
                               decoration: BoxDecoration(
                                 gradient: LinearGradient(
@@ -188,7 +187,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
                                   end: Alignment.bottomCenter,
                                   colors: [
                                     Colors.transparent,
-                                    Colors.black.withOpacity(0.7),
+                                    Colors.black.withValues(alpha: 0.75),
                                   ],
                                 ),
                               ),
@@ -202,7 +201,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
                                   Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                                     decoration: BoxDecoration(
-                                      color: Colors.black.withOpacity(0.6),
+                                      color: Colors.black.withValues(alpha: 0.65),
                                       borderRadius: BorderRadius.circular(12),
                                       border: Border.all(color: Colors.white24),
                                     ),
@@ -212,7 +211,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
                                         Icon(Icons.bolt, color: Colors.amberAccent, size: 14),
                                         SizedBox(width: 4),
                                         Text(
-                                          'Next-Gen AI Learning Platform',
+                                          'Ethiopian Academic Curriculum & Real AI',
                                           style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
                                         ),
                                       ],
@@ -240,7 +239,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
                     ),
                     const SizedBox(height: 10),
                     Text(
-                      'DeepSeek R1 chain of thought, Photomath step solver, digital textbooks, and personalized GPA progress analytics in one unified app.',
+                      'Comprehensive Grade 9-12 & University curriculum, interactive AI tutoring, step-by-step problem solver, digital library, and GPA analytics.',
                       style: TextStyle(
                         fontSize: 14,
                         color: Colors.grey.shade400,
@@ -249,20 +248,20 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
                     ),
                     const SizedBox(height: 20),
 
-                    // Feature Highlights Chips
+                    // Feature Highlights
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: [
-                        _buildFeaturePill(Icons.psychology, 'DeepSeek R1 & GPT-4o'),
-                        _buildFeaturePill(Icons.camera_alt, 'Photomath OCR Solver'),
-                        _buildFeaturePill(Icons.menu_book, 'Digital Library & PDFs'),
-                        _buildFeaturePill(Icons.insights, 'AI Grade Forecasting'),
+                        _buildFeaturePill(Icons.school, 'Grade 9-12 & University'),
+                        _buildFeaturePill(Icons.smart_toy, 'Multi-Model AI Tutor'),
+                        _buildFeaturePill(Icons.menu_book, 'Digital Textbooks & PDFs'),
+                        _buildFeaturePill(Icons.insights, 'Credit-Weighted GPA'),
                       ],
                     ),
                     const SizedBox(height: 32),
 
-                    // Buttons
+                    // Actions
                     AnimatedPressable(
                       onTap: () {
                         Navigator.push(
@@ -278,7 +277,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
                           borderRadius: BorderRadius.circular(18),
                           boxShadow: [
                             BoxShadow(
-                              color: AppColors.primary.withOpacity(0.4),
+                              color: AppColors.primary.withValues(alpha: 0.4),
                               blurRadius: 16,
                               offset: const Offset(0, 6),
                             ),
@@ -310,13 +309,13 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
                         width: double.infinity,
                         height: 54,
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.08),
+                          color: Colors.white.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: Colors.white.withOpacity(0.2), width: 1.2),
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.2), width: 1.2),
                         ),
                         child: const Center(
                           child: Text(
-                            'Create Free Student Account',
+                            'Create Account (Student or Teacher)',
                             style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
                           ),
                         ),
@@ -337,7 +336,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       decoration: BoxDecoration(
-        color: const Color(0xFF1E293B).withOpacity(0.85),
+        color: const Color(0xFF1E293B).withValues(alpha: 0.85),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0xFF334155)),
       ),

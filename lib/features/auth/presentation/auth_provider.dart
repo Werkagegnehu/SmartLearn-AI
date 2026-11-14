@@ -77,9 +77,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
     required String password,
     required String fullName,
     required String role,
+    String? institution,
     String? educationLevel,
     String? gradeOrYear,
     String? department,
+    String? qualification,
   }) async {
     state = AuthState.loading();
     try {
@@ -88,9 +90,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
         password: password,
         fullName: fullName,
         role: role,
+        institution: institution,
         educationLevel: educationLevel,
         gradeOrYear: gradeOrYear,
         department: department,
+        qualification: qualification,
       );
       state = AuthState.authenticated(user);
     } catch (e) {

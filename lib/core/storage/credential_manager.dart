@@ -8,8 +8,8 @@ class CredentialManager {
   static const String _keyCachedUser = 'smartlearn_cached_user';
   static const String _keyLocalAccounts = 'smartlearn_local_accounts_list';
 
-  static const String defaultEmail = 'werkagegnehugeletaw@gmail.com';
-  static const String defaultPassword = 'password123';
+  static const String defaultEmail = '';
+  static const String defaultPassword = '';
 
   static Future<void> saveCredentials({
     required String email,

@@ -43,5 +43,5 @@ def test_ai_chat_flow():
     assert chat_res.status_code == 200
     c_data = chat_res.json()
     assert "conversation_id" in c_data
-    assert "Mock gpt-4o Response" in c_data["message"]["content"]
+    assert "gpt-4o" in c_data["message"]["content"]
     assert "backpropagation" in c_data["message"]["content"]

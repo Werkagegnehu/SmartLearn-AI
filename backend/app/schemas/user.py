@@ -7,9 +7,11 @@ class UserBase(BaseModel):
     email: str
     full_name: str
     role: str = "student" # student, teacher, admin
+    institution: Optional[str] = None
     education_level: Optional[str] = None
     grade_or_year: Optional[str] = None
     department: Optional[str] = None
+    qualification: Optional[str] = None
     avatar_url: Optional[str] = None
     bio: Optional[str] = None
     phone: Optional[str] = None

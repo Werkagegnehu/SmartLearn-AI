@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:smartlearn_ai/core/theme/app_theme.dart';
+import 'package:smartlearn_ai/core/constants/app_colors.dart';
+import 'package:smartlearn_ai/core/widgets/app_logo.dart';
 import 'package:smartlearn_ai/features/auth/presentation/auth_provider.dart';
 import 'package:smartlearn_ai/features/auth/presentation/welcome_screen.dart';
 import 'package:smartlearn_ai/features/main_scaffold.dart';
+import 'package:smartlearn_ai/features/teacher/presentation/teacher_dashboard_screen.dart';
+import 'package:smartlearn_ai/features/admin/presentation/admin_dashboard_screen.dart';
 
 class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
@@ -16,45 +20,65 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
   late AnimationController _controller;
   late Animation<double> _fadeAnimation;
   late Animation<double> _scaleAnimation;
+  bool _hasNavigated = false;
 
   @override
   void initState() {
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1500),
+      duration: const Duration(milliseconds: 1200),
     );
 
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _controller, curve: Curves.easeIn),
+    _fadeAnimation = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeIn,
     );
 
-    _scaleAnimation = Tween<double>(begin: 0.8, end: 1.0).animate(
+    _scaleAnimation = Tween<double>(begin: 0.85, end: 1.0).animate(
       CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
     );
 
-    _controller.forward().then((_) {
-      _navigateBasedOnAuth();
+    _controller.addStatusListener((status) {
+      if (status == AnimationStatus.completed && mounted && !_hasNavigated) {
+        _performNavigation();
+      }
     });
+
+    _controller.forward();
   }
 
-  void _navigateBasedOnAuth() async {
-    // Give riverpod a moment to initialize the auth state if needed
-    await Future.delayed(const Duration(milliseconds: 500));
-    if (!mounted) return;
-    
-    final status = ref.read(authStateProvider).status;
-    
+  void _performNavigation() {
+    if (_hasNavigated || !mounted) return;
+    _hasNavigated = true;
+
+    final authState = ref.read(authStateProvider);
+    final status = authState.status;
+    final role = authState.user?.role.toLowerCase().trim() ?? 'student';
+
+    Widget target;
     if (status == AuthStatus.authenticated) {
-      Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const MainScaffold()));
-    } else if (status == AuthStatus.unauthenticated || status == AuthStatus.initial) {
-      Navigator.pushReplacement(context, PageRouteBuilder(
-        pageBuilder: (context, animation, secondaryAnimation) => const WelcomeScreen(),
+      if (role == 'teacher') {
+        target = const TeacherDashboardScreen();
+      } else if (role == 'admin') {
+        target = const AdminDashboardScreen();
+      } else {
+        target = const MainScaffold();
+      }
+    } else {
+      target = const WelcomeScreen();
+    }
+
+    Navigator.pushReplacement(
+      context,
+      PageRouteBuilder(
+        pageBuilder: (context, animation, secondaryAnimation) => target,
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return FadeTransition(opacity: animation, child: child);
         },
-      ));
-    }
+        transitionDuration: const Duration(milliseconds: 400),
+      ),
+    );
   }
 
   @override
@@ -65,74 +89,114 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
 
   @override
   Widget build(BuildContext context) {
+    // Listen to auth state transitions in case auth resolution finishes after animation
+    ref.listen<AuthState>(authStateProvider, (prev, next) {
+      if (_controller.isCompleted && !_hasNavigated && mounted) {
+        _performNavigation();
+      }
+    });
+
     return Scaffold(
       body: Container(
-        decoration: BoxDecoration(
+        decoration: const BoxDecoration(
           gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
             colors: [
               AppTheme.primarySeed,
-              AppTheme.secondarySeed,
+              Color(0xFF0F172A),
             ],
           ),
         ),
-        child: Center(
-          child: AnimatedBuilder(
-            animation: _controller,
-            builder: (context, child) {
-              return FadeTransition(
+        child: Stack(
+          children: [
+            // Ambient glowing circles
+            Positioned(
+              top: -80,
+              right: -80,
+              child: Container(
+                width: 260,
+                height: 260,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: AppColors.secondary.withValues(alpha: 0.15),
+                ),
+              ),
+            ),
+            Center(
+              child: FadeTransition(
                 opacity: _fadeAnimation,
-                child: Transform.scale(
-                  scale: _scaleAnimation.value,
+                child: ScaleTransition(
+                  scale: _scaleAnimation,
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(24),
+                        padding: const EdgeInsets.all(22),
                         decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.2),
+                          color: Colors.white.withValues(alpha: 0.08),
                           shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.1),
-                              blurRadius: 30,
-                              offset: const Offset(0, 10),
+                              color: Colors.black.withValues(alpha: 0.25),
+                              blurRadius: 32,
+                              offset: const Offset(0, 12),
                             ),
                           ],
                         ),
-                        child: const Icon(
-                          Icons.psychology,
-                          size: 100,
+                        child: const AppLogo(size: 80),
+                      ),
+                      const SizedBox(height: 28),
+                      const Text(
+                        'SMARTLEARN AI',
+                        style: TextStyle(
                           color: Colors.white,
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 2.2,
                         ),
                       ),
-                      const SizedBox(height: 24),
-                      const Text(
-                        'SmartLearn AI',
+                      const SizedBox(height: 8),
+                      Text(
+                        'Intelligent Ethiopian Academic Platform',
                         style: TextStyle(
-                          fontSize: 40,
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                          letterSpacing: 1.5,
+                          color: Colors.white.withValues(alpha: 0.8),
+                          fontSize: 13,
+                          letterSpacing: 0.5,
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Intelligent Learning',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.white70,
-                          letterSpacing: 2,
+                      const SizedBox(height: 36),
+                      SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          valueColor: AlwaysStoppedAnimation<Color>(
+                            Colors.white.withValues(alpha: 0.9),
+                          ),
                         ),
                       ),
                     ],
                   ),
                 ),
-              );
-            },
-          ),
+              ),
+            ),
+            Positioned(
+              bottom: 24,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: Text(
+                  'Powered by Ethiopian Academic Curriculum & Real AI',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.5),
+                    fontSize: 11,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

@@ -21,9 +21,11 @@ class User(Base):
     preferred_language = Column(String, default="en", nullable=False) # en, am, om, ti
     
     # Advanced Academic Fields
-    education_level = Column(String, nullable=True) # High School, University
-    grade_or_year = Column(String, nullable=True)   # Grade 9, 10, 11, 12 OR Freshman, Sophomore, etc.
-    department = Column(String, nullable=True)      # Natural Science, Computer Science, Engineering, etc.
+    institution = Column(String, nullable=True)      # School or University name
+    education_level = Column(String, nullable=True)  # High School, University / College
+    grade_or_year = Column(String, nullable=True)    # Grade 9-12 or Freshman, Year 2, etc.
+    department = Column(String, nullable=True)       # Stream (Natural/Social) or Academic Department
+    qualification = Column(String, nullable=True)    # For teachers: e.g. BEd, BSc, MSc, PhD
     
     # Gamification & Analytics Tracking
     xp_points = Column(Integer, default=0, nullable=False)

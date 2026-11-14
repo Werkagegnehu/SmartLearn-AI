@@ -53,9 +53,11 @@ class FakeAuthRepository implements AuthRepository {
     required String password, 
     required String fullName, 
     required String role,
+    String? institution,
     String? educationLevel,
     String? gradeOrYear,
     String? department,
+    String? qualification,
   }) async {
     return UserAuthModel(id: 1, email: email, fullName: fullName, role: role, isActive: true);
   }

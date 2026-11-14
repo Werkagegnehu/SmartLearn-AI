@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:smartlearn_ai/core/storage/secure_storage.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'dart:io' show Platform;
 
 final apiClientProvider = Provider<ApiClient>((ref) {
   final storage = ref.watch(secureStorageProvider);
@@ -14,18 +13,22 @@ class ApiClient {
   late final Dio dio;
   final SecureStorageService _storage;
 
+  static const String _envApiUrl = String.fromEnvironment('API_URL', defaultValue: '');
   static const String _keyCustomHost = 'smartlearn_server_host';
-  static String activeHost =
-      '192.168.3.14'; // Defaults to 127.0.0.1 (USB adb reverse)
+  static String activeHost = '127.0.0.1';
 
   static const List<String> candidateHosts = [
-    '192.168.3.14', '', // USB Cable (adb reverse)
-    '192.168.3.14', // Current Host PC Wi-Fi/LAN IP
-    '192.168.3.13', // Alternate Host PC LAN IP
-    '10.0.2.2', // Android Emulator Loopback
+    '127.0.0.1',    // USB Cable (adb reverse) / Local desktop
+    '10.0.2.2',     // Android Emulator Loopback
+    '192.168.3.14', // Local Development LAN
+    '192.168.3.13', // Alternate Development LAN
+    'localhost',
   ];
 
   static String get baseUrl {
+    if (_envApiUrl.isNotEmpty) {
+      return _envApiUrl;
+    }
     if (kIsWeb) {
       return 'http://127.0.0.1:8000/api/v1';
     }
