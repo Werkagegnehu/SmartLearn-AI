@@ -15,6 +15,7 @@ import 'package:smartlearn_ai/features/courses/presentation/course_detail_screen
 import 'package:smartlearn_ai/features/ai_tutor/ai_tutor_screen.dart';
 import 'package:smartlearn_ai/features/academic/presentation/gpa_calculator_screen.dart';
 import 'package:smartlearn_ai/features/curriculum/presentation/curriculum_screen.dart';
+import 'package:smartlearn_ai/features/planner/presentation/planner_screen.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -207,6 +208,56 @@ class DashboardScreen extends ConsumerWidget {
                     const Icon(Icons.arrow_forward_ios, color: Colors.white70, size: 16),
                   ],
                 ),
+              ),
+            ),
+            const SizedBox(height: 16),
+
+            // Exam Countdown & Pomodoro Sprint Card
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                color: Colors.amber.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.amber.withOpacity(0.35)),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.amber.withOpacity(0.2),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(Icons.timer_outlined, color: Colors.amber, size: 24),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'EUEE National Exam Countdown',
+                          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '118 Days Remaining • Target 600+ National Score',
+                          style: TextStyle(color: isDark ? Colors.grey.shade400 : Colors.grey.shade700, fontSize: 11.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton.icon(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(builder: (_) => const PlannerScreen()),
+                      );
+                    },
+                    icon: const Icon(Icons.flash_on, size: 14, color: Colors.amber),
+                    label: const Text('Pomodoro', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: Colors.amber)),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 20),

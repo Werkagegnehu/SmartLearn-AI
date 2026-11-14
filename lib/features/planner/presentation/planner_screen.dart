@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:smartlearn_ai/features/planner/data/study_repository.dart';
 import 'package:smartlearn_ai/features/planner/presentation/planner_provider.dart';
+import 'package:smartlearn_ai/features/planner/presentation/pomodoro_timer_view.dart';
 
 class PlannerScreen extends ConsumerStatefulWidget {
   const PlannerScreen({super.key});
@@ -16,7 +17,7 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> with SingleTicker
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
+    _tabController = TabController(length: 3, vsync: this);
     _tabController.addListener(() {
       if (mounted) setState(() {});
     });
@@ -82,12 +83,13 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> with SingleTicker
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Study Planner & Flashcards'),
+        title: const Text('Study Planner & Pomodoro'),
         bottom: TabBar(
           controller: _tabController,
           tabs: const [
             Tab(icon: Icon(Icons.task_alt), text: 'To-Do Tasks'),
             Tab(icon: Icon(Icons.style), text: 'Flashcard Decks'),
+            Tab(icon: Icon(Icons.timer_outlined), text: 'Pomodoro Focus'),
           ],
         ),
       ),
@@ -103,6 +105,7 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> with SingleTicker
         children: [
           _buildTasksTab(),
           _buildFlashcardsTab(),
+          const PomodoroTimerView(),
         ],
       ),
     );
