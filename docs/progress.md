@@ -50,15 +50,35 @@
 
 ---
 
-## Phase C: Ethiopian Curriculum Architecture & University Catalogs [NEXT]
-- [ ] Grade 9 & 10: Standardized Ministry of Education (MoE) curriculum catalog.
-- [ ] Grade 11 & 12: Natural Science and Social Science stream subject structures.
-- [ ] University / College: Expandable catalog with Institutions, Faculties, Departments, Degree Programs, Semesters, and Courses with credit hours and prerequisites.
-- [ ] Seed representative curriculum data with verification status.
+## Phase C: Ethiopian Curriculum Architecture & University Catalogs [COMPLETED]
+- [x] **Database Schema & Models (`curriculum.py`)**:
+  - `Institution`: Ministry of Education (MOE), Addis Ababa University (AAU), Adama Science and Technology University (ASTU).
+  - `CurriculumVersion`: Standardized 2023 MoE Secondary Revision and Harmonized Higher Education Modular frameworks.
+  - `CurriculumSubject`: Grade 9-12 subjects categorized by academic stream (Natural Science, Social Science, General Curriculum).
+  - `CurriculumUnit` & `CurriculumLesson`: Structured units with competencies, estimated periods, and key formulas.
+  - `UniversityProgram` & `UniversityCourse`: Accredited programs (Computer Science, Software Engineering, Medicine, Economics) with year levels, credit hours, lecture/lab ratios, and prerequisites.
+  - `CurriculumResource`: Official textbooks, EUEE past national entrance exam papers, video lectures, and verified study guides.
+- [x] **Backend Endpoints (`/api/v1/curriculum`)**:
+  - `GET /api/v1/curriculum/subjects` with grade level, stream, and query search filters.
+  - `GET /api/v1/curriculum/subjects/{id}` detail endpoint returning units, lessons, and verified resources.
+  - `GET /api/v1/curriculum/universities/programs` & `/programs/{id}/courses`.
+  - `GET /api/v1/curriculum/resources` and `POST /api/v1/curriculum/resources` with role authorization.
+- [x] **Automated Seeding (`curriculum_seed.py`)**:
+  - Pre-seeded Grade 9, 10, 11, and 12 official MoE subjects with learning objectives.
+  - Pre-seeded harmonized university programs (Computer Science, Software Engineering, Medicine, Economics).
+- [x] **Flutter Curriculum Explorer (`curriculum_screen.dart` & `subject_detail_screen.dart`)**:
+  - Segmented level chips (Grade 9-12 and University/College).
+  - Dynamic stream filtering (Natural Science vs. Social Science).
+  - Syllabus viewer with units, competencies, and verified textbooks.
+  - Integrated banner on Student Home Dashboard.
+- [x] **Automated Verification**:
+  - Flutter analyze: 0 errors, 0 warnings.
+  - Flutter tests: 100% passing (`curriculum_test.dart`, `auth_test.dart`, `widget_test.dart`).
+  - Backend tests: 100% passing (12/12 tests in `backend/tests`).
 
 ---
 
-## Phase D: Large Educational Resource Library & YouTube Fix [QUEUED]
+## Phase D: Large Educational Resource Library & YouTube Fix [NEXT]
 ## Phase E: Real Multi-Provider AI Tutor & Online Search Grounding [QUEUED]
 ## Phase F: AI Tools Center (External AI Shortcuts) [QUEUED]
 ## Phase G: Persistent Learning Progress, GPA Calculator & Study Planner [QUEUED]

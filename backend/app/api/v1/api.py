@@ -11,10 +11,12 @@ from app.api.v1.endpoints import (
     study,
     videos,
     analytics,
+    curriculum,
 )
 
 api_router = APIRouter()
 api_router.include_router(auth.router, prefix="/auth", tags=["Authentication"])
+api_router.include_router(curriculum.router, prefix="/curriculum", tags=["Ethiopian Academic Curriculum"])
 api_router.include_router(users.router, prefix="/users", tags=["Users"])
 api_router.include_router(courses.router, prefix="/courses", tags=["Courses"])
 api_router.include_router(documents.router, prefix="/documents", tags=["Documents & Library"])

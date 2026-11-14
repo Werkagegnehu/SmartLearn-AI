@@ -14,6 +14,7 @@ import 'package:smartlearn_ai/features/courses/presentation/course_provider.dart
 import 'package:smartlearn_ai/features/courses/presentation/course_detail_screen.dart';
 import 'package:smartlearn_ai/features/ai_tutor/ai_tutor_screen.dart';
 import 'package:smartlearn_ai/features/academic/presentation/gpa_calculator_screen.dart';
+import 'package:smartlearn_ai/features/curriculum/presentation/curriculum_screen.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -145,6 +146,71 @@ class DashboardScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 24),
 
+            // Ethiopian Curriculum Banner
+            AnimatedPressable(
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const CurriculumScreen()),
+                );
+              },
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF1E3A8A), Color(0xFF3B82F6)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF1E3A8A).withValues(alpha: 0.3),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(Icons.menu_book, color: Colors.white, size: 28),
+                    ),
+                    const SizedBox(width: 14),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                'Ethiopian Curriculum',
+                                style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.bold),
+                              ),
+                              SizedBox(width: 8),
+                              Icon(Icons.verified, color: Colors.amberAccent, size: 16),
+                            ],
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Official Grade 9-12 & University Syllabi & Textbooks',
+                            style: TextStyle(color: Colors.white70, fontSize: 11.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(Icons.arrow_forward_ios, color: Colors.white70, size: 16),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+
             // Quick Actions Horizontal Row
             const Text(
               'Quick Learning Hub',
@@ -153,6 +219,19 @@ class DashboardScreen extends ConsumerWidget {
             const SizedBox(height: 12),
             Row(
               children: [
+                _buildQuickAction(
+                  context,
+                  label: 'Curriculum',
+                  icon: Icons.school_outlined,
+                  color: const Color(0xFF4338CA),
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const CurriculumScreen()),
+                    );
+                  },
+                ),
+                const SizedBox(width: 12),
                 _buildQuickAction(
                   context,
                   label: 'AI Tutor',
@@ -175,19 +254,6 @@ class DashboardScreen extends ConsumerWidget {
                     Navigator.push(
                       context,
                       MaterialPageRoute(builder: (_) => const VideosScreen()),
-                    );
-                  },
-                ),
-                const SizedBox(width: 12),
-                _buildQuickAction(
-                  context,
-                  label: 'Analytics',
-                  icon: Icons.insights,
-                  color: AppColors.secondary,
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => const AnalyticsScreen()),
                     );
                   },
                 ),

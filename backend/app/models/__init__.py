@@ -8,6 +8,16 @@ from app.models.rag import DocumentChunk
 from app.models.study import StudyTask, FlashcardDeck, Flashcard
 from app.models.video import Video, VideoProgress, VideoBookmark
 from app.models.analytics import StudySession, DailyStudyMetric, TopicPerformance, Achievement
+from app.models.curriculum import (
+    Institution,
+    CurriculumVersion,
+    CurriculumSubject,
+    CurriculumUnit,
+    CurriculumLesson,
+    UniversityProgram,
+    UniversityCourse,
+    CurriculumResource,
+)
 
 __all__ = [
     "User",
@@ -40,4 +50,12 @@ __all__ = [
     "DailyStudyMetric",
     "TopicPerformance",
     "Achievement",
+    "Institution",
+    "CurriculumVersion",
+    "CurriculumSubject",
+    "CurriculumUnit",
+    "CurriculumLesson",
+    "UniversityProgram",
+    "UniversityCourse",
+    "CurriculumResource",
 ]

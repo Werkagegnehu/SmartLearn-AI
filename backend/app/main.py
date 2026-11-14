@@ -4,6 +4,7 @@ from app.core.config import settings
 from app.api.v1.api import api_router
 from app.database.session import engine, Base, SessionLocal
 from app.database.init_db import init_db
+from app.services.curriculum_seed import seed_ethiopian_curriculum
 import app.models  # Register all models with Base.metadata
 
 # Create tables and seed default users automatically on startup
@@ -12,6 +13,7 @@ try:
     db = SessionLocal()
     try:
         init_db(db)
+        seed_ethiopian_curriculum(db)
     finally:
         db.close()
 except Exception as e:
