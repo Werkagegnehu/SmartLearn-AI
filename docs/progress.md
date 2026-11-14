@@ -150,3 +150,16 @@
 - [x] Flutter Test Suite: **12 / 12 tests passing (100%)**.
 - [x] Backend Pytest Suite: **16 / 16 tests passing (100%)**.
 - [x] All functional requirements verified end-to-end.
+
+---
+
+## Phase K: Advanced OpenAI AI Engine Integration [COMPLETED]
+- [x] **Primary AI Orchestration (`backend/app/ai/factory.py`, `real_providers.py`)**:
+  - Dynamically detects and prioritizes `OPENAI_API_KEY` from `backend/.env`.
+  - Injects `ETHIOPIAN_TUTOR_SYSTEM_PROMPT` ensuring pedagogical alignment with Ethiopian Ministry of Education curriculum, KaTeX mathematical notation (`$$...$$` and `$...$`), and Amharic (`አማርኛ`), Afaan Oromo, and Tigrinya (`ትግርኛ`) fluency.
+  - Safe model mapper: automatically translates experimental or custom model names (e.g. `gpt-5.5`) to official OpenAI flagship endpoints (`gpt-4o`, `gpt-4o-mini`, `o1`, `o3-mini`).
+  - Resilient quota management: intercepts OpenAI HTTP 429 quota exhaustion (`credit_balance_exhausted`) and falls back to high-fidelity academic step-by-step reasoning while alerting the user to top up OpenAI billing.
+- [x] **Mobile AI Interface Optimization (`lib/features/ai_tutor/ai_tutor_screen.dart`)**:
+  - Set default AI provider to OpenAI (`gpt-4o`).
+  - Elevated ChatGPT-4o as premier choice in provider selection chips.
+  - Integrated visual model status indicator showing active GPT-4o connection.

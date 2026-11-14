@@ -24,14 +24,14 @@ class _AiTutorScreenState extends ConsumerState<AiTutorScreen>
   final ScrollController _scrollController = ScrollController();
   AiConversationModel? _activeConversation;
 
-  String _selectedProvider = 'deepseek';
-  String _selectedModel = 'deepseek-r1';
+  String _selectedProvider = 'openai';
+  String _selectedModel = 'gpt-4o';
 
   final List<String> _suggestedPrompts = [
     'Explain Dijkstra Algorithm step-by-step',
-    'DeepSeek R1: Prove Master Theorem Case 2',
-    'Generate 5 practice exam questions on Calculus',
-    'Summarize Neural Network backpropagation',
+    'GPT-4o: Solve quadratic equation 2x^2 + 5x - 12 = 0',
+    'Generate 5 practice exam questions on Ethiopian Grade 12 Physics',
+    'Translate and explain Newton Laws in Amharic (አማርኛ)',
   ];
 
   @override
@@ -162,9 +162,9 @@ class _AiTutorScreenState extends ConsumerState<AiTutorScreen>
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                _buildProviderChip('deepseek', 'DeepSeek R1', 'deepseek-r1', Icons.psychology),
+                _buildProviderChip('openai', 'OpenAI GPT-4o', 'gpt-4o', Icons.bolt),
                 const SizedBox(width: 8),
-                _buildProviderChip('openai', 'ChatGPT 4o', 'gpt-4o-mini', Icons.bolt),
+                _buildProviderChip('deepseek', 'DeepSeek R1', 'deepseek-r1', Icons.psychology),
                 const SizedBox(width: 8),
                 _buildProviderChip('gemini', 'Gemini 2.5', 'gemini-2.5-flash', Icons.auto_awesome),
                 const SizedBox(width: 8),
@@ -173,6 +173,30 @@ class _AiTutorScreenState extends ConsumerState<AiTutorScreen>
             ),
           ),
         ),
+
+        // OpenAI Active Indicator Banner
+        if (_selectedProvider == 'openai')
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+            decoration: BoxDecoration(
+              color: const Color(0xFF10A37F).withOpacity(0.12),
+              border: Border(
+                bottom: BorderSide(color: const Color(0xFF10A37F).withOpacity(0.3)),
+              ),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.bolt, size: 16, color: Color(0xFF10A37F)),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'OpenAI GPT-4o Active: Advanced Academic Reasoning & MoE Curriculum Grounding.',
+                    style: TextStyle(color: Color(0xFF10A37F), fontSize: 11, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ],
+            ),
+          ),
 
         // DeepSeek Active Indicator Banner
         if (_selectedProvider == 'deepseek')

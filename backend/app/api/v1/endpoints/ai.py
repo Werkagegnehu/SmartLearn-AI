@@ -20,6 +20,13 @@ class ConversationUpdate(BaseModel):
 def get_available_ai_providers():
     return [
         {
+            "id": "openai",
+            "name": "OpenAI ChatGPT-4o",
+            "is_configured": bool(os.getenv("OPENAI_API_KEY")),
+            "default_model": os.getenv("OPENAI_MODEL", "gpt-4o"),
+            "models": ["gpt-4o", "gpt-4o-mini", "o1", "o3-mini"]
+        },
+        {
             "id": "deepseek",
             "name": "DeepSeek R1 / V3",
             "is_configured": True,
@@ -32,13 +39,6 @@ def get_available_ai_providers():
             "is_configured": bool(os.getenv("GEMINI_API_KEY")),
             "default_model": "gemini-2.5-flash",
             "models": ["gemini-2.5-flash", "gemini-2.5-pro"]
-        },
-        {
-            "id": "openai",
-            "name": "OpenAI / ChatGPT",
-            "is_configured": bool(os.getenv("OPENAI_API_KEY")),
-            "default_model": "gpt-4o-mini",
-            "models": ["gpt-4o-mini", "gpt-4o"]
         },
         {
             "id": "claude",
