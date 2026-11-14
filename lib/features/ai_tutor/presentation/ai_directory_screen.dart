@@ -3,7 +3,6 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:smartlearn_ai/features/ai_tutor/data/ai_apps_directory.dart';
 import 'package:smartlearn_ai/core/constants/app_colors.dart';
 import 'package:smartlearn_ai/core/widgets/gradient_card.dart';
-import 'package:smartlearn_ai/core/widgets/animated_pressable.dart';
 
 class AiDirectoryScreen extends StatefulWidget {
   final Function(String provider, String model)? onSelectModelForChat;

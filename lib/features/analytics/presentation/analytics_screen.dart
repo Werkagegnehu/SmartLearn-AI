@@ -3,11 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:percent_indicator/percent_indicator.dart';
 import 'package:smartlearn_ai/features/analytics/presentation/analytics_provider.dart';
-import 'package:smartlearn_ai/features/analytics/data/analytics_repository.dart';
 import 'package:smartlearn_ai/features/planner/presentation/planner_screen.dart';
 import 'package:smartlearn_ai/core/constants/app_colors.dart';
 import 'package:smartlearn_ai/core/widgets/gradient_card.dart';
-import 'package:smartlearn_ai/core/widgets/animated_pressable.dart';
 
 class AnalyticsScreen extends ConsumerWidget {
   const AnalyticsScreen({super.key});

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:smartlearn_ai/core/localization/language_provider.dart';
-import 'package:smartlearn_ai/core/theme/theme_provider.dart';
 import 'package:smartlearn_ai/core/constants/app_colors.dart';
 import 'package:smartlearn_ai/core/widgets/gradient_card.dart';
 import 'package:smartlearn_ai/core/widgets/animated_pressable.dart';
@@ -20,7 +19,6 @@ class ProfileScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final themeMode = ref.watch(themeModeProvider);
     final currentLocale = ref.watch(languageProvider);
     final authState = ref.watch(authStateProvider);
     final user = authState.user;
@@ -28,7 +26,6 @@ class ProfileScreen extends ConsumerWidget {
 
     final isAdmin = user?.role == 'admin';
     final isTeacher = user?.role == 'teacher' || isAdmin;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     String roleLabel = (user?.role ?? "student").toUpperCase();
     if (user?.role == 'student') {

@@ -7,7 +7,6 @@ import 'package:smartlearn_ai/features/ai_tutor/presentation/deepseek_thinking_a
 import 'package:smartlearn_ai/features/ai_tutor/presentation/photomath_solver_view.dart';
 import 'package:smartlearn_ai/features/ai_tutor/presentation/ai_directory_screen.dart';
 import 'package:smartlearn_ai/core/constants/app_colors.dart';
-import 'package:smartlearn_ai/core/widgets/gradient_card.dart';
 import 'package:smartlearn_ai/core/widgets/app_logo.dart';
 import 'package:smartlearn_ai/core/widgets/animated_pressable.dart';
 

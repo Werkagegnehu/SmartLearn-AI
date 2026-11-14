@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:smartlearn_ai/core/localization/language_provider.dart';
-import 'package:smartlearn_ai/features/courses/data/course_repository.dart';
 import 'package:smartlearn_ai/features/courses/presentation/course_provider.dart';
 import 'package:smartlearn_ai/features/courses/presentation/course_detail_screen.dart';
 import 'package:smartlearn_ai/core/constants/app_colors.dart';

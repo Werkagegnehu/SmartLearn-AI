@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:smartlearn_ai/core/constants/app_colors.dart';
 import 'package:smartlearn_ai/core/widgets/gradient_card.dart';
-import 'package:smartlearn_ai/core/widgets/animated_pressable.dart';
 
 class PhotomathSolverView extends ConsumerStatefulWidget {
   final Function(String query)? onAskAiTutor;

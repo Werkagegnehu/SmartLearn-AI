@@ -78,7 +78,6 @@ class AppearanceSettings {
         theme = GoogleFonts.lexendTextTheme(base);
         break;
       case AppFontChoice.plusJakartaSans:
-      default:
         theme = GoogleFonts.plusJakartaSansTextTheme(base);
         break;
     }
