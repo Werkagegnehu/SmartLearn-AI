@@ -9,6 +9,7 @@ import 'package:smartlearn_ai/features/auth/presentation/register_screen.dart';
 import 'package:smartlearn_ai/features/main_scaffold.dart';
 import 'package:smartlearn_ai/features/teacher/presentation/teacher_dashboard_screen.dart';
 import 'package:smartlearn_ai/features/admin/presentation/admin_dashboard_screen.dart';
+import 'package:smartlearn_ai/core/network/api_client.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -23,11 +24,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
   bool _rememberMe = true;
+  bool _isServerConnected = false;
 
   @override
   void initState() {
     super.initState();
     _loadSavedCredentials();
+    _checkServerConnection();
+  }
+
+  Future<void> _checkServerConnection() async {
+    final workingHost = await ApiClient.detectWorkingRoute();
+    final ok = await ApiClient.testConnection(workingHost);
+    if (mounted) {
+      setState(() => _isServerConnected = ok);
+    }
   }
 
   Future<void> _loadSavedCredentials() async {
@@ -502,6 +513,57 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 20),
+
+                  // Subtle Server Connection Indicator & Auto-Reconnect
+                  GestureDetector(
+                    onTap: () async {
+                      await _checkServerConnection();
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(_isServerConnected
+                                ? 'Connected to SmartLearn Server'
+                                : 'Searching for local server on Wi-Fi...'),
+                            duration: const Duration(seconds: 2),
+                          ),
+                        );
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: _isServerConnected
+                              ? Colors.green.withValues(alpha: 0.5)
+                              : Colors.amber.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.circle,
+                            size: 8,
+                            color: _isServerConnected ? Colors.green : Colors.amber,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            _isServerConnected
+                                ? 'Server Online'
+                                : 'Connecting to Server...',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w500,
+                              color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ],
               ),

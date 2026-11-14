@@ -15,12 +15,12 @@ class ApiClient {
 
   static const String _envApiUrl = String.fromEnvironment('API_URL', defaultValue: '');
   static const String _keyCustomHost = 'smartlearn_server_host';
-  static String activeHost = '127.0.0.1';
+  static String activeHost = '192.168.3.14';
 
   static const List<String> candidateHosts = [
+    '192.168.3.14', // Local Development LAN (Primary Computer IP)
     '127.0.0.1',    // USB Cable (adb reverse) / Local desktop
     '10.0.2.2',     // Android Emulator Loopback
-    '192.168.3.14', // Local Development LAN
     '192.168.3.13', // Alternate Development LAN
     'localhost',
   ];
@@ -65,11 +65,26 @@ class ApiClient {
             for (final candidate in candidateHosts) {
               if (candidate == activeHost) continue;
               try {
-                final newOptions = error.requestOptions;
-                newOptions.baseUrl = 'http://$candidate:8000/api/v1';
-                final response = await dio.fetch(newOptions);
-                // If successful, switch activeHost so future calls use the working route
+                final retryDio = Dio(BaseOptions(
+                  connectTimeout: const Duration(seconds: 4),
+                  receiveTimeout: const Duration(seconds: 4),
+                ));
+                final path = error.requestOptions.path.startsWith('http')
+                    ? error.requestOptions.path
+                    : 'http://$candidate:8000/api/v1${error.requestOptions.path}';
+                final response = await retryDio.request(
+                  path,
+                  data: error.requestOptions.data,
+                  queryParameters: error.requestOptions.queryParameters,
+                  options: Options(
+                    method: error.requestOptions.method,
+                    headers: error.requestOptions.headers,
+                  ),
+                );
                 activeHost = candidate;
+                dio.options.baseUrl = baseUrl;
+                final prefs = await SharedPreferences.getInstance();
+                await prefs.setString(_keyCustomHost, candidate);
                 return handler.resolve(response);
               } catch (_) {}
             }
@@ -90,32 +105,42 @@ class ApiClient {
     if (saved != null && saved.isNotEmpty) {
       activeHost = saved;
       dio.options.baseUrl = baseUrl;
-    } else {
-      // Auto-detect fastest working host between USB and Wi-Fi
-      detectWorkingRoute();
     }
+    // Auto-detect fastest working host in parallel
+    detectWorkingRoute();
   }
 
   static Future<String> detectWorkingRoute() async {
     final testDio =
-        Dio(BaseOptions(connectTimeout: const Duration(milliseconds: 1200)));
-    for (final host in candidateHosts) {
+        Dio(BaseOptions(connectTimeout: const Duration(milliseconds: 1500)));
+
+    final futures = candidateHosts.map((host) async {
       try {
         final res = await testDio.get('http://$host:8000/api/v1/health');
         if (res.statusCode == 200) {
-          activeHost = host;
-          return activeHost;
+          return host;
         }
       } catch (_) {
         try {
           final res2 = await testDio.get('http://$host:8000/health');
           if (res2.statusCode == 200) {
-            activeHost = host;
-            return activeHost;
+            return host;
           }
         } catch (_) {}
       }
+      return null;
+    });
+
+    final results = await Future.wait(futures);
+    for (final host in results) {
+      if (host != null) {
+        activeHost = host;
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_keyCustomHost, host);
+        return activeHost;
+      }
     }
+
     return activeHost;
   }
 

@@ -3,12 +3,9 @@ from sqlalchemy.orm import relationship
 from app.database.session import Base
 from app.core.config import settings
 
-# Resilient Vector definition for PostgreSQL pgvector with SQLite fallback
-try:
-    from pgvector.sqlalchemy import Vector
-    EmbeddingType = Vector(1536)
-except Exception:
-    EmbeddingType = JSON
+# Resilient Vector definition: JSON array embedding works across all PostgreSQL versions
+# and SQLite without requiring external C-compiled pgvector binary DLLs.
+EmbeddingType = JSON
 
 class DocumentChunk(Base):
     __tablename__ = "document_chunks"
