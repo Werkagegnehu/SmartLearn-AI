@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:smartlearn_ai/core/localization/app_localizations.dart';
 import 'package:smartlearn_ai/features/planner/data/study_repository.dart';
 import 'package:smartlearn_ai/features/planner/presentation/planner_provider.dart';
 import 'package:smartlearn_ai/features/planner/presentation/pomodoro_timer_view.dart';
@@ -31,22 +32,40 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> with SingleTicker
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Add Study Task'),
+          title: Text(ctx.tr('add_study_task')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(
                 controller: titleCtrl,
-                decoration: const InputDecoration(labelText: 'Task Title', hintText: 'e.g. Read Physics Chapter 4'),
+                decoration: InputDecoration(
+                  labelText: ctx.tr('task_title_label'),
+                  hintText: ctx.tr('task_title_hint'),
+                ),
               ),
               const SizedBox(height: 12),
               Row(
                 children: [
-                  const Text('Priority:'),
+                  Text(ctx.tr('priority_colon')),
                   const SizedBox(width: 12),
                   DropdownButton<String>(
                     value: priority,
-                    items: ['Low', 'Medium', 'High'].map((p) => DropdownMenuItem(value: p, child: Text(p))).toList(),
+                    items: ['Low', 'Medium', 'High']
+                        .map(
+                          (p) => DropdownMenuItem(
+                            value: p,
+                            child: Text(
+                              ctx.tr(
+                                p == 'High'
+                                    ? 'priority_high'
+                                    : p == 'Medium'
+                                        ? 'priority_medium'
+                                        : 'priority_low',
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(),
                     onChanged: (v) {
                       if (v != null) setDialogState(() => priority = v);
                     },
@@ -56,7 +75,7 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> with SingleTicker
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(ctx.tr('cancel'))),
             ElevatedButton(
               onPressed: () async {
                 if (titleCtrl.text.trim().isNotEmpty) {
@@ -65,7 +84,7 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> with SingleTicker
                   if (ctx.mounted) Navigator.pop(ctx);
                 }
               },
-              child: const Text('Add Task'),
+              child: Text(ctx.tr('add_task')),
             ),
           ],
         ),
@@ -83,13 +102,13 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> with SingleTicker
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Study Planner & Pomodoro'),
+        title: Text(context.tr('study_planner_pomodoro')),
         bottom: TabBar(
           controller: _tabController,
-          tabs: const [
-            Tab(icon: Icon(Icons.task_alt), text: 'To-Do Tasks'),
-            Tab(icon: Icon(Icons.style), text: 'Flashcard Decks'),
-            Tab(icon: Icon(Icons.timer_outlined), text: 'Pomodoro Focus'),
+          tabs: [
+            Tab(icon: const Icon(Icons.task_alt), text: context.tr('todo_tasks_tab')),
+            Tab(icon: const Icon(Icons.style), text: context.tr('flashcard_decks_tab')),
+            Tab(icon: const Icon(Icons.timer_outlined), text: context.tr('pomodoro_focus_tab')),
           ],
         ),
       ),
@@ -97,7 +116,7 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> with SingleTicker
           ? FloatingActionButton.extended(
               onPressed: _showAddTaskDialog,
               icon: const Icon(Icons.add_task),
-              label: const Text('New Task'),
+              label: Text(context.tr('new_task')),
             )
           : null,
       body: TabBarView(
@@ -117,13 +136,19 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> with SingleTicker
     return tasksAsync.when(
       data: (tasks) {
         if (tasks.isEmpty) {
-          return const Center(child: Text('No study tasks found.'));
+          return Center(child: Text(context.tr('no_study_tasks')));
         }
         return ListView.builder(
           padding: const EdgeInsets.all(16),
           itemCount: tasks.length,
           itemBuilder: (context, index) {
             final task = tasks[index];
+            final priorityLabel = switch (task.priority) {
+              'Low' => context.tr('priority_low'),
+              'High' => context.tr('priority_high'),
+              'Medium' => context.tr('priority_medium'),
+              _ => task.priority,
+            };
             return Card(
               margin: const EdgeInsets.only(bottom: 12),
               child: ListTile(
@@ -136,14 +161,14 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> with SingleTicker
                   },
                 ),
                 title: Text(task.title, style: TextStyle(decoration: task.isCompleted ? TextDecoration.lineThrough : null)),
-                subtitle: Text('Priority: ${task.priority}'),
+                subtitle: Text(context.tr('priority_value', {'priority': priorityLabel})),
               ),
             );
           },
         );
       },
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (err, stack) => Center(child: Text('Error: $err')),
+      error: (err, stack) => Center(child: Text(context.tr('error_with_msg', {'error': '$err'}))),
     );
   }
 
@@ -153,7 +178,7 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> with SingleTicker
     return decksAsync.when(
       data: (decks) {
         if (decks.isEmpty) {
-          return const Center(child: Text('No flashcard decks found.'));
+          return Center(child: Text(context.tr('no_flashcard_decks')));
         }
         return GridView.builder(
           padding: const EdgeInsets.all(16),
@@ -181,7 +206,7 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> with SingleTicker
                       const SizedBox(height: 12),
                       Text(deck.title, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                       const SizedBox(height: 8),
-                      Text('${deck.cards.length} Cards', style: const TextStyle(color: Colors.indigo)),
+                      Text(context.tr('n_cards_count', {'count': '${deck.cards.length}'}), style: const TextStyle(color: Colors.indigo)),
                     ],
                   ),
                 ),
@@ -191,7 +216,7 @@ class _PlannerScreenState extends ConsumerState<PlannerScreen> with SingleTicker
         );
       },
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (err, stack) => Center(child: Text('Error: $err')),
+      error: (err, stack) => Center(child: Text(context.tr('error_with_msg', {'error': '$err'}))),
     );
   }
 }
@@ -225,8 +250,8 @@ class _FlashcardReviewScreenState extends ConsumerState<FlashcardReviewScreen> {
     } else {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('🎉 Deck completed! Spaced repetition intervals updated.'),
+          SnackBar(
+            content: Text(context.tr('deck_completed_snack')),
             backgroundColor: Colors.green,
           ),
         );
@@ -240,7 +265,7 @@ class _FlashcardReviewScreenState extends ConsumerState<FlashcardReviewScreen> {
     if (widget.deck.cards.isEmpty) {
       return Scaffold(
         appBar: AppBar(title: Text(widget.deck.title)),
-        body: const Center(child: Text('Deck is empty')),
+        body: Center(child: Text(context.tr('deck_empty'))),
       );
     }
 
@@ -277,11 +302,11 @@ class _FlashcardReviewScreenState extends ConsumerState<FlashcardReviewScreen> {
             ),
             const SizedBox(height: 24),
             if (!_isFlipped)
-              const Text('Tap the card to reveal the answer')
+              Text(context.tr('tap_reveal_answer'))
             else
               Column(
                 children: [
-                  const Text('How well did you know this? (Spaced Repetition)', style: TextStyle(fontWeight: FontWeight.bold)),
+                  Text(context.tr('how_well_knew'), style: const TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 12),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceEvenly,
@@ -289,17 +314,17 @@ class _FlashcardReviewScreenState extends ConsumerState<FlashcardReviewScreen> {
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
                         onPressed: () => _scoreCard(1),
-                        child: const Text('Again', style: TextStyle(color: Colors.white)),
+                        child: Text(context.tr('again_btn'), style: const TextStyle(color: Colors.white)),
                       ),
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(backgroundColor: Colors.orange),
                         onPressed: () => _scoreCard(3),
-                        child: const Text('Hard', style: TextStyle(color: Colors.white)),
+                        child: Text(context.tr('hard_btn'), style: const TextStyle(color: Colors.white)),
                       ),
                       ElevatedButton(
                         style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
                         onPressed: () => _scoreCard(5),
-                        child: const Text('Easy', style: TextStyle(color: Colors.white)),
+                        child: Text(context.tr('easy_btn'), style: const TextStyle(color: Colors.white)),
                       ),
                     ],
                   ),

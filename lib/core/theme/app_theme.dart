@@ -20,7 +20,14 @@ class AppTheme {
       surfaceContainerHighest: const Color(0xFFF1F5F9), // subtle gray for cards
     ),
     scaffoldBackgroundColor: backgroundLight,
-    textTheme: GoogleFonts.plusJakartaSansTextTheme(ThemeData.light().textTheme),
+    textTheme: GoogleFonts.plusJakartaSansTextTheme(ThemeData.light().textTheme).apply(
+      fontFamilyFallback: const [
+        'Noto Sans Ethiopic',
+        'Abyssinica SIL',
+        'Nyala',
+        'sans-serif',
+      ],
+    ),
     appBarTheme: const AppBarTheme(
       centerTitle: true,
       elevation: 0,
@@ -87,7 +94,14 @@ class AppTheme {
       surfaceContainerHighest: const Color(0xFF334155), // slate 700
     ),
     scaffoldBackgroundColor: backgroundDark,
-    textTheme: GoogleFonts.plusJakartaSansTextTheme(ThemeData.dark().textTheme),
+    textTheme: GoogleFonts.plusJakartaSansTextTheme(ThemeData.dark().textTheme).apply(
+      fontFamilyFallback: const [
+        'Noto Sans Ethiopic',
+        'Abyssinica SIL',
+        'Nyala',
+        'sans-serif',
+      ],
+    ),
     appBarTheme: const AppBarTheme(
       centerTitle: true,
       elevation: 0,

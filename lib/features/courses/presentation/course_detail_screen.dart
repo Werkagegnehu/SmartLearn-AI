@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:smartlearn_ai/core/localization/app_localizations.dart';
 import 'package:smartlearn_ai/features/courses/data/course_repository.dart';
 import 'package:smartlearn_ai/features/courses/presentation/course_provider.dart';
 import 'package:smartlearn_ai/features/courses/presentation/lesson_player_screen.dart';
@@ -14,11 +15,11 @@ class CourseDetailScreen extends ConsumerWidget {
     final courseAsync = ref.watch(courseDetailProvider(courseId));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Course Details')),
+      appBar: AppBar(title: Text(context.tr('course_details'))),
       body: courseAsync.when(
         data: (course) => _buildDetail(context, ref, course),
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, stack) => Center(child: Text('Error loading course: $err')),
+        error: (err, stack) => Center(child: Text('${context.tr('error_generic')}\n$err')),
       ),
     );
   }
@@ -42,7 +43,10 @@ class CourseDetailScreen extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Chip(
-                  label: Text(course.level, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                  label: Text(
+                    context.trLabel(course.level),
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
                   backgroundColor: Colors.white.withValues(alpha: 0.2),
                   labelStyle: const TextStyle(color: Colors.white),
                 ),
@@ -61,8 +65,14 @@ class CourseDetailScreen extends ConsumerWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text('Course Progress', style: TextStyle(color: Colors.white, fontSize: 13)),
-                      Text('${course.progressPercentage.toInt()}%', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                      Text(
+                        context.tr('course_progress'),
+                        style: const TextStyle(color: Colors.white, fontSize: 13),
+                      ),
+                      Text(
+                        '${course.progressPercentage.toInt()}%',
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -74,13 +84,15 @@ class CourseDetailScreen extends ConsumerWidget {
                 ] else ...[
                   ElevatedButton.icon(
                     icon: const Icon(Icons.school),
-                    label: const Text('Enroll in Course'),
+                    label: Text(context.tr('enroll_in_course')),
                     style: ElevatedButton.styleFrom(backgroundColor: Colors.amber, foregroundColor: Colors.black),
                     onPressed: () async {
                       await ref.read(courseRepositoryProvider).enrollCourse(course.id);
                       ref.invalidate(courseDetailProvider(courseId));
                       if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Enrolled successfully!')));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(context.tr('enrolled_successfully'))),
+                        );
                       }
                     },
                   ),
@@ -91,13 +103,16 @@ class CourseDetailScreen extends ConsumerWidget {
           const SizedBox(height: 24),
 
           // Course Syllabus / Modules
-          const Text('Course Modules & Lessons', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          Text(
+            context.tr('course_modules_lessons'),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
           const SizedBox(height: 12),
 
           if (course.modules.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20.0),
-              child: Center(child: Text('No modules added yet for this course.')),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 20.0),
+              child: Center(child: Text(context.tr('no_modules_yet'))),
             )
           else
             ListView.builder(
@@ -111,7 +126,7 @@ class CourseDetailScreen extends ConsumerWidget {
                   child: ExpansionTile(
                     initiallyExpanded: true,
                     title: Text(module.title, style: const TextStyle(fontWeight: FontWeight.bold)),
-                    subtitle: Text('${module.lessons.length} Lessons'),
+                    subtitle: Text(context.tr('lessons_count', {'count': '${module.lessons.length}'})),
                     children: module.lessons.map((lesson) {
                       return ListTile(
                         leading: CircleAvatar(
@@ -122,7 +137,9 @@ class CourseDetailScreen extends ConsumerWidget {
                           ),
                         ),
                         title: Text(lesson.title, style: const TextStyle(fontWeight: FontWeight.w600)),
-                        subtitle: Text('${lesson.durationMinutes} mins • Video Lesson'),
+                        subtitle: Text(
+                          context.tr('mins_video_lesson', {'mins': '${lesson.durationMinutes}'}),
+                        ),
                         trailing: const Icon(Icons.chevron_right),
                         onTap: () {
                           Navigator.push(

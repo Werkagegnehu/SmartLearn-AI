@@ -59,8 +59,8 @@ class RagRepository {
   Future<RagAnswerResponseModel> askDocument({
     required String query,
     int? documentId,
-    String provider = 'openai',
-    String model = 'gpt-4o',
+    String provider = 'openrouter',
+    String model = 'openai/gpt-4o',
   }) async {
     try {
       final response = await _apiClient.dio.post('/rag/ask', data: {

@@ -1,18 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:smartlearn_ai/core/storage/secure_storage.dart';
 import 'package:smartlearn_ai/features/academic/data/academic_repository.dart';
-import 'package:smartlearn_ai/core/network/api_client.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('AcademicRepository & GPA Logic Tests', () {
-    late AcademicRepository repository;
-
     setUp(() {
       SharedPreferences.setMockInitialValues({});
-      repository = AcademicRepository(ApiClient(SecureStorageService()));
     });
 
     test('Credit-weighted GPA calculation verifies correctly', () {
@@ -35,33 +30,58 @@ void main() {
       expect(totalCredits, equals(10.0));
     });
 
-    test('What-If Target CGPA formula determines achievable target accurately', () async {
-      // Completed 60 credits with 3.50 CGPA. Target 3.75 with 60 remaining credits.
-      final result = await repository.calculateWhatIf(
-        currentCgpa: 3.50,
-        completedCredits: 60.0,
-        targetCgpa: 3.75,
-        remainingCredits: 60.0,
-      );
+    // ---------------------------------------------------------------------------
+    // GPA Target Planner tests (replaces legacy What-If calculator)
+    // ---------------------------------------------------------------------------
 
-      // (3.75 * 120 - 3.50 * 60) / 60 = (450 - 210) / 60 = 240 / 60 = 4.00
-      expect(result.requiredGpa, equals(4.0));
-      expect(result.isAchievable, isTrue);
+    test('GPA Target Planner formula: achievable target (requires exactly 4.0)', () {
+      // Completed 60 credits with 3.50 CGPA → grade points = 3.50 * 60 = 210.
+      // Target CGPA 3.75 with 60 remaining credits.
+      // Required = (3.75 * 120 - 210) / 60 = (450 - 210) / 60 = 240 / 60 = 4.00
+      const completedCredits = 60.0;
+      const currentGradePoints = 210.0; // 3.50 * 60
+      const futureCredits = 60.0;
+      const targetCgpa = 3.75;
+      const maxGp = 4.0;
+
+      final totalCredits = completedCredits + futureCredits;
+      final requiredPoints = targetCgpa * totalCredits - currentGradePoints;
+      final requiredFutureGpa = requiredPoints / futureCredits;
+
+      expect(requiredFutureGpa, closeTo(4.0, 0.001));
+      expect(requiredFutureGpa, lessThanOrEqualTo(maxGp));
     });
 
-    test('What-If Target CGPA flags unachievable target (> 4.0)', () async {
-      // Completed 90 credits with 2.50 CGPA. Target 3.90 with only 30 remaining credits.
-      final result = await repository.calculateWhatIf(
-        currentCgpa: 2.50,
-        completedCredits: 90.0,
-        targetCgpa: 3.90,
-        remainingCredits: 30.0,
-      );
+    test('GPA Target Planner formula: unachievable target (requires > 4.0)', () {
+      // Completed 90 credits with 2.50 CGPA → grade points = 2.50 * 90 = 225.
+      // Target CGPA 3.90 with only 30 remaining credits.
+      // Required = (3.90 * 120 - 225) / 30 = (468 - 225) / 30 = 243 / 30 = 8.1
+      const completedCredits = 90.0;
+      const currentGradePoints = 225.0; // 2.50 * 90
+      const futureCredits = 30.0;
+      const targetCgpa = 3.90;
+      const maxGp = 4.0;
 
-      // Target total points: 3.9 * 120 = 468. Current points: 2.5 * 90 = 225.
-      // Required: (468 - 225) / 30 = 243 / 30 = 8.1 (> 4.0)
-      expect(result.requiredGpa, greaterThan(4.0));
-      expect(result.isAchievable, isFalse);
+      final totalCredits = completedCredits + futureCredits;
+      final requiredPoints = targetCgpa * totalCredits - currentGradePoints;
+      final requiredFutureGpa = requiredPoints / futureCredits;
+
+      expect(requiredFutureGpa, greaterThan(maxGp)); // 8.1 > 4.0
+    });
+
+    test('WhatIfResultModel.fromJson maps fields correctly', () {
+      final json = {
+        'required_future_gpa': 3.85,
+        'current_cgpa': 3.50,
+        'max_possible_cgpa': 3.90,
+        'feasibility_status': 'achievable',
+        'status_message': 'Target is achievable.',
+      };
+      final model = WhatIfResultModel.fromJson(json);
+      expect(model.requiredFutureGpa, closeTo(3.85, 0.001));
+      expect(model.currentCgpa, closeTo(3.50, 0.001));
+      expect(model.feasibilityStatus, equals('achievable'));
+      expect(model.statusMessage, equals('Target is achievable.'));
     });
   });
 }

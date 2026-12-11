@@ -11,6 +11,7 @@ class SecureStorageService {
   static const _tokenKey = 'auth_token';
   static const _refreshTokenKey = 'refresh_token';
   static const _userEmailKey = 'user_email';
+  static const _rememberMeKey = 'remember_me_session';
 
   Future<void> saveTokens({required String accessToken, required String refreshToken}) async {
     await _storage.write(key: _tokenKey, value: accessToken);
@@ -31,6 +32,15 @@ class SecureStorageService {
 
   Future<String?> getUserEmail() async {
     return await _storage.read(key: _userEmailKey);
+  }
+
+  Future<void> saveRememberMe(bool rememberMe) async {
+    await _storage.write(key: _rememberMeKey, value: rememberMe ? 'true' : 'false');
+  }
+
+  Future<bool> getRememberMe() async {
+    final val = await _storage.read(key: _rememberMeKey);
+    return val != 'false';
   }
 
   Future<void> clearAll() async {

@@ -1,19 +1,27 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:youtube_player_iframe/youtube_player_iframe.dart';
+import 'package:smartlearn_ai/core/localization/app_localizations.dart';
 import 'package:smartlearn_ai/core/utils/youtube_utils.dart';
 import 'package:smartlearn_ai/features/courses/data/course_repository.dart';
+import 'package:smartlearn_ai/features/videos/presentation/widgets/adaptive_lesson_player.dart';
 import 'package:smartlearn_ai/core/constants/app_colors.dart';
 import 'package:smartlearn_ai/core/widgets/gradient_card.dart';
 
 class LessonPlayerScreen extends ConsumerStatefulWidget {
   final LessonModel lesson;
   final int courseId;
+  final DirectMediaVerifier? directMediaVerifier;
+  final bool? forceDisablePlatformPlayerForTest;
 
-  const LessonPlayerScreen({super.key, required this.lesson, required this.courseId});
+  const LessonPlayerScreen({
+    super.key,
+    required this.lesson,
+    required this.courseId,
+    this.directMediaVerifier,
+    this.forceDisablePlatformPlayerForTest,
+  });
 
   @override
   ConsumerState<LessonPlayerScreen> createState() => _LessonPlayerScreenState();
@@ -22,31 +30,36 @@ class LessonPlayerScreen extends ConsumerStatefulWidget {
 class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen> {
   late bool _isCompleted;
   final TextEditingController _noteController = TextEditingController();
-  late YoutubePlayerController _playerController;
-  StreamSubscription<YoutubePlayerValue>? _stateSubscription;
-  late String _effectiveVideoId;
+  late final ResolvedVideoSource _resolvedSource;
+  DateTime _lastProgressSyncAt = DateTime.fromMillisecondsSinceEpoch(0);
+  int _lastPositionSeconds = 0;
 
   @override
   void initState() {
     super.initState();
     _isCompleted = widget.lesson.isCompleted;
-    _effectiveVideoId = YouTubeUtils.extractVideoId(widget.lesson.youtubeVideoId) ?? 'aircAruvnKk';
-    _loadSavedNotes();
-
-    _playerController = YoutubePlayerController.fromVideoId(
-      videoId: _effectiveVideoId,
-      autoPlay: false,
-      params: const YoutubePlayerParams(
-        showControls: true,
-        showFullscreenButton: true,
-      ),
+    _resolvedSource = YouTubeUtils.resolveSource(
+      url: widget.lesson.youtubeUrl,
+      videoId: widget.lesson.youtubeVideoId,
     );
+    _loadSavedNotes();
+  }
 
-    _stateSubscription = _playerController.stream.listen((value) {
-      if (value.playerState == PlayerState.ended && !_isCompleted) {
-        _markCompletedAutomatically();
-      }
-    });
+  void _handleProgressChanged(int posSeconds, int durSeconds, bool completed) {
+    _lastPositionSeconds = posSeconds;
+    if (completed && !_isCompleted) {
+      _markCompletedAutomatically();
+      return;
+    }
+    final now = DateTime.now();
+    if (now.difference(_lastProgressSyncAt).inSeconds >= 10 && posSeconds > 0) {
+      _lastProgressSyncAt = now;
+      ref.read(courseRepositoryProvider).updateLessonProgress(
+            widget.lesson.id,
+            _isCompleted,
+            posSeconds,
+          );
+    }
   }
 
   Future<void> _loadSavedNotes() async {
@@ -64,13 +77,12 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen> {
 
   @override
   void dispose() {
-    _stateSubscription?.cancel();
-    _playerController.close();
     _noteController.dispose();
     super.dispose();
   }
 
   void _markCompletedAutomatically() async {
+    if (_isCompleted) return;
     setState(() {
       _isCompleted = true;
     });
@@ -81,8 +93,8 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen> {
         );
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('🎉 Video completed! Lesson marked as done (+50 XP)'),
+        SnackBar(
+          content: Text(context.tr('lesson_completed_xp')),
           backgroundColor: AppColors.success,
         ),
       );
@@ -101,21 +113,41 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen> {
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(_isCompleted ? '🎉 Lesson marked as completed! (+50 XP)' : 'Lesson in progress'),
+          content: Text(
+            _isCompleted
+                ? context.tr('lesson_marked_completed_xp')
+                : context.tr('lesson_in_progress'),
+          ),
           backgroundColor: _isCompleted ? AppColors.success : null,
         ),
       );
     }
   }
 
-  Future<void> _openExternalYouTube() async {
-    final url = Uri.parse(YouTubeUtils.getWatchUrl(_effectiveVideoId));
-    if (await canLaunchUrl(url)) {
-      await launchUrl(url, mode: LaunchMode.externalApplication);
-    } else {
+  Future<void> _openExternalVideo() async {
+    final target = _resolvedSource.fallbackExternalUrl ??
+        _resolvedSource.playbackUrl ??
+        widget.lesson.youtubeUrl;
+    if (target == null || target.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Could not open YouTube app/browser')),
+          SnackBar(content: Text(context.tr('no_valid_video_link'))),
+        );
+      }
+      return;
+    }
+    final url = Uri.tryParse(target);
+    if (url == null) return;
+
+    try {
+      final launched = await launchUrl(url, mode: LaunchMode.externalApplication);
+      if (!launched) {
+        await launchUrl(url, mode: LaunchMode.platformDefault);
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.tr('could_not_open_youtube'))),
         );
       }
     }
@@ -125,18 +157,35 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen> {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return YoutubePlayerScaffold(
-      controller: _playerController,
-      aspectRatio: 16 / 9,
-      builder: (context, player) {
+    return AdaptiveLessonPlayer(
+      title: widget.lesson.title,
+      url: widget.lesson.youtubeUrl,
+      videoId: widget.lesson.youtubeVideoId,
+      playlistId: YouTubeUtils.extractPlaylistId(widget.lesson.youtubeUrl),
+      thumbnailUrl: (widget.lesson.youtubeVideoId ?? '').isNotEmpty
+          ? YouTubeUtils.getThumbnailUrl(widget.lesson.youtubeVideoId)
+          : null,
+      initialPositionSeconds: _lastPositionSeconds,
+      autoPlay: false,
+      directMediaVerifier: widget.directMediaVerifier,
+      forceDisablePlatformPlayerForTest: widget.forceDisablePlatformPlayerForTest,
+      onProgressChanged: _handleProgressChanged,
+      onCompleted: _markCompletedAutomatically,
+      builder: (context, playerWidget, isFullScreen) {
+        if (isFullScreen) {
+          return playerWidget;
+        }
+
         return Scaffold(
+          backgroundColor: isDark ? const Color(0xFF040814) : null,
           appBar: AppBar(
+            backgroundColor: isDark ? const Color(0xFF060E22) : null,
             title: Text(widget.lesson.title, maxLines: 1, overflow: TextOverflow.ellipsis),
             actions: [
               IconButton(
                 icon: const Icon(Icons.open_in_new),
-                tooltip: 'Open in YouTube App',
-                onPressed: _openExternalYouTube,
+                tooltip: context.tr('open_in_youtube_app'),
+                onPressed: _openExternalVideo,
               ),
               IconButton(
                 icon: Icon(
@@ -144,7 +193,7 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen> {
                   color: _isCompleted ? AppColors.success : null,
                 ),
                 onPressed: _toggleCompleted,
-                tooltip: 'Mark as Completed',
+                tooltip: context.tr('mark_as_completed'),
               ),
             ],
           ),
@@ -153,8 +202,8 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen> {
               // Embedded Video Player Container
               Container(
                 width: double.infinity,
-                color: Colors.black,
-                child: player,
+                color: const Color(0xFF040814),
+                child: playerWidget,
               ),
 
               Expanded(
@@ -175,7 +224,7 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                '${widget.lesson.durationMinutes} min video lecture',
+                                context.tr('min_video_lecture', {'mins': '${widget.lesson.durationMinutes}'}),
                                 style: TextStyle(color: Colors.grey.shade500, fontSize: 12),
                               ),
                             ],
@@ -183,7 +232,7 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen> {
                         ),
                         ElevatedButton.icon(
                           icon: Icon(_isCompleted ? Icons.check : Icons.done),
-                          label: Text(_isCompleted ? 'Completed' : 'Mark Done'),
+                          label: Text(_isCompleted ? context.tr('completed_word') : context.tr('mark_done')),
                           style: ElevatedButton.styleFrom(
                             backgroundColor: _isCompleted ? AppColors.success : AppColors.primary,
                             foregroundColor: Colors.white,
@@ -198,11 +247,13 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen> {
                     const SizedBox(height: 16),
 
                     // Lesson Overview
-                    const Text('Lesson Overview', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                    Text(
+                      context.tr('lesson_overview'),
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                    ),
                     const SizedBox(height: 8),
                     Text(
-                      widget.lesson.content ??
-                          'In this lesson, you will explore core theoretical foundations, derivations, and practice questions to master this syllabus topic.',
+                      widget.lesson.content ?? context.tr('default_lesson_overview'),
                       style: TextStyle(
                         color: isDark ? Colors.grey.shade300 : Colors.grey.shade800,
                         fontSize: 14,
@@ -216,13 +267,17 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Row(
+                          Row(
                             children: [
-                              Icon(Icons.psychology, color: AppColors.primary),
-                              SizedBox(width: 8),
-                              Text(
-                                'SmartLearn AI Study Notes',
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                              const Icon(Icons.psychology, color: AppColors.primary),
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  context.tr('smartlearn_study_notes'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                                ),
                               ),
                             ],
                           ),
@@ -231,8 +286,8 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen> {
                             controller: _noteController,
                             maxLines: 4,
                             onChanged: _saveNotes,
-                            decoration: const InputDecoration(
-                              hintText: 'Record key takeaways, formulas, or questions for your AI Tutor (autosaved)...',
+                            decoration: InputDecoration(
+                              hintText: context.tr('study_notes_hint'),
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -240,14 +295,14 @@ class _LessonPlayerScreenState extends ConsumerState<LessonPlayerScreen> {
                             alignment: Alignment.centerRight,
                             child: ElevatedButton.icon(
                               icon: const Icon(Icons.save),
-                              label: const Text('Save Note'),
+                              label: Text(context.tr('save_note')),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: AppColors.primary,
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                               ),
                               onPressed: () {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Study note saved successfully!')),
+                                  SnackBar(content: Text(context.tr('study_note_saved'))),
                                 );
                               },
                             ),

@@ -1,16 +1,21 @@
+import 'package:flutter/material.dart';
+
 class AiAppItem {
   final String id;
   final String name;
   final String provider;
-  final String category; // 'LLMs & Chat', 'Math & Homework Solvers', 'Research & Notebooks', 'Coding & Science'
+  final String category; // 'General AI', 'Research', 'Mathematics', 'Writing', 'Productivity'
   final String description;
   final String tag;
-  final String iconUrl;
-  final String webUrl;
-  final String playStoreUrl;
-  final List<String> highlights;
-  final double rating;
-  final bool isFeatured;
+  final String? packageName;
+  final String? playStoreUrl;
+  final String officialWebUrl;
+  final List<String> capabilities;
+  final Color brandColor;
+  final Color secondaryColor;
+  final IconData? iconData;
+  final String? assetIcon;
+  final bool isTopApp;
 
   const AiAppItem({
     required this.id,
@@ -19,192 +24,259 @@ class AiAppItem {
     required this.category,
     required this.description,
     required this.tag,
-    required this.iconUrl,
-    required this.webUrl,
-    required this.playStoreUrl,
-    required this.highlights,
-    this.rating = 4.8,
-    this.isFeatured = false,
+    this.packageName,
+    this.playStoreUrl,
+    required this.officialWebUrl,
+    required this.capabilities,
+    required this.brandColor,
+    required this.secondaryColor,
+    this.iconData,
+    this.assetIcon,
+    this.isTopApp = false,
   });
+
+  bool get hasAndroidApp => packageName != null && packageName!.isNotEmpty;
+  bool get isWebOnly => !hasAndroidApp;
 }
 
 class AiAppsDirectory {
+  static const List<String> filterTabs = [
+    'All',
+    'Installed',
+    'Not Installed',
+  ];
+
   static const List<String> categories = [
-    'All Tools',
-    'General LLMs',
-    'Math & Science Solvers',
-    'Research & Notebooks',
-    'Writing & Summarizers',
+    'All Categories',
+    'General AI',
+    'Research',
+    'Mathematics',
+    'Writing',
+    'Productivity',
   ];
 
   static const List<AiAppItem> apps = [
+    // 1. ChatGPT
     AiAppItem(
       id: 'chatgpt',
       name: 'ChatGPT',
       provider: 'OpenAI',
-      category: 'General LLMs',
-      description: 'The world\'s most popular generative AI for problem-solving, essay drafting, tutoring, and brainstorming.',
-      tag: 'Leader in Conversational AI',
-      iconUrl: 'https://upload.wikimedia.org/wikipedia/commons/0/04/ChatGPT_logo.svg',
-      webUrl: 'https://chat.openai.com',
+      category: 'General AI',
+      description: 'The world\'s leading conversational AI model for academic reasoning, essay drafting, problem-solving, and tutoring.',
+      tag: 'Official OpenAI App',
+      packageName: 'com.openai.chatgpt',
       playStoreUrl: 'https://play.google.com/store/apps/details?id=com.openai.chatgpt',
-      highlights: ['Voice Mode', 'Custom GPTs', 'Code Interpreter', 'File Uploads'],
-      rating: 4.9,
-      isFeatured: true,
+      officialWebUrl: 'https://chatgpt.com',
+      capabilities: [
+        'Advanced Reasoning (GPT-4o)',
+        'Multimodal Vision & Camera',
+        'Voice Interaction Mode',
+        'Study PDF & Document Analysis',
+        'Step-by-Step Problem Solving',
+      ],
+      brandColor: Color(0xFF10A37F),
+      secondaryColor: Color(0xFF0D8C6D),
+      iconData: Icons.smart_toy_rounded,
+      isTopApp: true,
     ),
-    AiAppItem(
-      id: 'deepseek',
-      name: 'DeepSeek (R1 & V3)',
-      provider: 'DeepSeek AI',
-      category: 'General LLMs',
-      description: 'Open-weights reasoning powerhouse providing step-by-step chain of thought on complex mathematics and programming.',
-      tag: 'Deep Reasoning & Logic',
-      iconUrl: 'https://chat.deepseek.com/favicon.svg',
-      webUrl: 'https://chat.deepseek.com',
-      playStoreUrl: 'https://play.google.com/store/apps/details?id=com.deepseek.chat',
-      highlights: ['Deep Thought (R1)', 'Math Proofs', 'Ultra-fast Code Generation', 'Free Tier'],
-      rating: 4.9,
-      isFeatured: true,
-    ),
+
+    // 2. Google Gemini
     AiAppItem(
       id: 'gemini',
-      name: 'Google Gemini',
+      name: 'Gemini',
       provider: 'Google',
-      category: 'General LLMs',
-      description: 'Multimodal AI assistant with native 1M+ token context window, YouTube video understanding, and Google Workspace integration.',
-      tag: 'Multimodal & Fast',
-      iconUrl: 'https://www.gstatic.com/lamda/images/gemini_sparkle_v002_d4735304ff6292a690345.svg',
-      webUrl: 'https://gemini.google.com',
+      category: 'General AI',
+      description: 'Google\'s multimodal AI assistant with 1M+ token context windows, YouTube video analysis, and Google Workspace integration.',
+      tag: 'Official Google App',
+      packageName: 'com.google.android.apps.bard',
       playStoreUrl: 'https://play.google.com/store/apps/details?id=com.google.android.apps.bard',
-      highlights: ['1M Context Window', 'Google Docs/Drive Sync', 'Image & Video Input', 'Real-Time Web'],
-      rating: 4.8,
-      isFeatured: true,
+      officialWebUrl: 'https://gemini.google.com',
+      capabilities: [
+        '1M+ Context Token Window',
+        'YouTube Video Analysis',
+        'Multimodal Camera & Audio',
+        'Google Workspace Grounding',
+        'Real-Time Web Search',
+      ],
+      brandColor: Color(0xFF4285F4),
+      secondaryColor: Color(0xFF9B51E0),
+      assetIcon: 'assets/icons/google.png',
+      iconData: Icons.auto_awesome_rounded,
+      isTopApp: true,
     ),
+
+    // 3. Anthropic Claude
     AiAppItem(
       id: 'claude',
-      name: 'Anthropic Claude',
+      name: 'Claude',
       provider: 'Anthropic',
-      category: 'General LLMs',
-      description: 'Acclaimed for human-like prose, deep mathematical accuracy, Artifacts interactive coding UI, and document synthesis.',
-      tag: 'Nuanced Writing & Artifacts',
-      iconUrl: 'https://claude.ai/favicon.ico',
-      webUrl: 'https://claude.ai',
+      category: 'Writing',
+      description: 'Nuanced AI assistant specializing in human-like academic writing, step-by-step logic, code, and document synthesis.',
+      tag: 'Official Anthropic App',
+      packageName: 'com.anthropic.claude',
       playStoreUrl: 'https://play.google.com/store/apps/details?id=com.anthropic.claude',
-      highlights: ['Claude Artifacts', '200k Context', 'Code & Diagram Preview', 'Constitutional Safety'],
-      rating: 4.9,
-      isFeatured: true,
+      officialWebUrl: 'https://claude.ai',
+      capabilities: [
+        'Nuanced Academic Writing',
+        'Deep Text Synthesis',
+        'Scientific Document Analysis',
+        '200K Context Window',
+        'Constitutional Safety',
+      ],
+      brandColor: Color(0xFFD97706),
+      secondaryColor: Color(0xFFEA580C),
+      iconData: Icons.flare_rounded,
+      isTopApp: true,
     ),
+
+    // 4. DeepSeek
     AiAppItem(
-      id: 'notebooklm',
-      name: 'Google NotebookLM',
-      provider: 'Google Labs',
-      category: 'Research & Notebooks',
-      description: 'Your personalized AI research assistant grounded entirely in your notes, PDFs, and textbooks with Audio Overview podcasts.',
-      tag: 'Zero-Hallucination Notes',
-      iconUrl: 'https://notebooklm.google.com/favicon.ico',
-      webUrl: 'https://notebooklm.google.com',
-      playStoreUrl: 'https://play.google.com/store/apps/details?id=com.google.android.apps.docs',
-      highlights: ['AI Podcast Generator', 'Citations to Pages', 'Grounded in Your PDFs', 'Study Guides'],
-      rating: 4.9,
-      isFeatured: true,
+      id: 'deepseek',
+      name: 'DeepSeek',
+      provider: 'DeepSeek AI',
+      category: 'Research',
+      description: 'Open-weights reasoning engine providing transparent chain-of-thought derivations for high-level mathematics, algorithms, and logic.',
+      tag: 'Official DeepSeek App',
+      packageName: 'com.deepseek.chat',
+      playStoreUrl: 'https://play.google.com/store/apps/details?id=com.deepseek.chat',
+      officialWebUrl: 'https://chat.deepseek.com',
+      capabilities: [
+        'Chain of Thought (CoT R1)',
+        'Mathematical Proofs',
+        'Algorithm Optimization',
+        'Transparent Thought Steps',
+        'Fast Code Generation',
+      ],
+      brandColor: Color(0xFF0284C7),
+      secondaryColor: Color(0xFF0369A1),
+      iconData: Icons.psychology_rounded,
+      isTopApp: true,
     ),
+
+    // 5. Perplexity AI
+    AiAppItem(
+      id: 'perplexity',
+      name: 'Perplexity',
+      provider: 'Perplexity AI',
+      category: 'Research',
+      description: 'Conversational answer engine combining AI synthesis with live academic and web citations for research papers.',
+      tag: 'Official Perplexity App',
+      packageName: 'ai.perplexity.app.android',
+      playStoreUrl: 'https://play.google.com/store/apps/details?id=ai.perplexity.app.android',
+      officialWebUrl: 'https://www.perplexity.ai',
+      capabilities: [
+        'Live Web Citations',
+        'Academic Paper Discovery',
+        'Pro Search Synthesis',
+        'Source Verification',
+        'Collection Notebooks',
+      ],
+      brandColor: Color(0xFF0D9488),
+      secondaryColor: Color(0xFF06B6D4),
+      iconData: Icons.explore_rounded,
+      isTopApp: true,
+    ),
+
+    // 6. Microsoft Copilot
+    AiAppItem(
+      id: 'copilot',
+      name: 'Copilot',
+      provider: 'Microsoft',
+      category: 'Productivity',
+      description: 'Everyday AI companion integrated with web search, Microsoft 365, DALL-E image generation, and productivity workflows.',
+      tag: 'Official Microsoft App',
+      packageName: 'com.microsoft.copilot',
+      playStoreUrl: 'https://play.google.com/store/apps/details?id=com.microsoft.copilot',
+      officialWebUrl: 'https://copilot.microsoft.com',
+      capabilities: [
+        'Bing Real-Time Search',
+        'DALL-E 3 Image Generation',
+        'Document Summarization',
+        'Office 365 Integration',
+        'Voice Interaction',
+      ],
+      brandColor: Color(0xFF6366F1),
+      secondaryColor: Color(0xFFEC4899),
+      iconData: Icons.assistant_rounded,
+      isTopApp: true,
+    ),
+
+    // 7. Photomath
     AiAppItem(
       id: 'photomath',
       name: 'Photomath',
       provider: 'Google / Photomath',
-      category: 'Math & Science Solvers',
-      description: 'Scan printed or handwritten math equations with your camera to receive instant step-by-step solving steps and animated graphs.',
-      tag: 'Camera Math Solver',
-      iconUrl: 'https://play-lh.googleusercontent.com/yv6r5Z0dJ9iS6w1k3B2jY9w',
-      webUrl: 'https://photomath.com',
-      playStoreUrl: 'https://play.google.com/store/apps/details?id=com.photomath.olympus',
-      highlights: ['Camera OCR', 'Step-by-step Explanations', 'Graph Visualization', 'Word Problems'],
-      rating: 4.8,
-      isFeatured: true,
+      category: 'Mathematics',
+      description: 'Scan printed or handwritten math equations with camera to receive instant step-by-step solving steps and animated graphs.',
+      tag: 'Official Photomath App',
+      packageName: 'com.microblink.photomath',
+      playStoreUrl: 'https://play.google.com/store/apps/details?id=com.microblink.photomath',
+      officialWebUrl: 'https://photomath.com',
+      capabilities: [
+        'Camera Math OCR',
+        'Step-by-Step Derivations',
+        'Interactive 2D Graph Plotter',
+        'Word Problem Comprehension',
+        'Algebra, Calculus & Geometry',
+      ],
+      brandColor: Color(0xFFF97316),
+      secondaryColor: Color(0xFFEF4444),
+      iconData: Icons.camera_alt_rounded,
+      isTopApp: false,
     ),
-    AiAppItem(
-      id: 'questionai',
-      name: 'Question.AI',
-      provider: 'Question.AI Inc.',
-      category: 'Math & Science Solvers',
-      description: 'All-in-one homework helper and exam solver supporting physics, chemistry, biology, math, and history.',
-      tag: 'Homework & Exam Prep',
-      iconUrl: 'https://www.questionai.com/favicon.ico',
-      webUrl: 'https://www.questionai.com',
-      playStoreUrl: 'https://play.google.com/store/apps/details?id=com.questionai.app',
-      highlights: ['Instant Photo Solver', 'All Subjects Covered', 'Writing Assistant', '24/7 Availability'],
-      rating: 4.7,
-      isFeatured: false,
-    ),
+
+    // 8. Grok (xAI)
     AiAppItem(
       id: 'grok',
       name: 'Grok',
       provider: 'xAI',
-      category: 'General LLMs',
-      description: 'Real-time AI built by xAI with witty personality, direct real-time X/Twitter data access, and uncensored answers.',
-      tag: 'Real-Time Intelligence',
-      iconUrl: 'https://x.ai/favicon.ico',
-      webUrl: 'https://x.ai',
-      playStoreUrl: 'https://play.google.com/store/apps/details?id=com.twitter.android',
-      highlights: ['Real-time News', 'Fun / Normal Modes', 'Flux Image Generation', 'Scientific Reasoning'],
-      rating: 4.7,
-      isFeatured: false,
+      category: 'General AI',
+      description: 'Real-time AI by xAI with deep reasoning, live knowledge intelligence, and image generation powered by Aurora.',
+      tag: 'Official xAI App',
+      packageName: 'ai.x.grok',
+      playStoreUrl: 'https://play.google.com/store/apps/details?id=ai.x.grok',
+      officialWebUrl: 'https://grok.com',
+      capabilities: [
+        'Real-Time Knowledge Search',
+        'DeepSearch & Reasoning',
+        'Image Generation',
+        'Direct Concise Answers',
+      ],
+      brandColor: Color(0xFF3F3F46),
+      secondaryColor: Color(0xFF18181B),
+      iconData: Icons.bolt_rounded,
+      isTopApp: false,
     ),
+
+    // 9. Google NotebookLM
     AiAppItem(
-      id: 'poe',
-      name: 'Poe by Quora',
-      provider: 'Quora',
-      category: 'General LLMs',
-      description: 'Unified ecosystem offering access to dozens of leading AI bots (Claude 3.5, GPT-4o, Llama 3, FLUX, Gemini) in one single chat interface.',
-      tag: 'All AI Bots in One',
-      iconUrl: 'https://poe.com/favicon.ico',
-      webUrl: 'https://poe.com',
-      playStoreUrl: 'https://play.google.com/store/apps/details?id=com.poe.android',
-      highlights: ['Multi-bot Switcher', 'Bot Creator Studio', 'Custom Knowledge Bases', 'Daily Free Credits'],
-      rating: 4.8,
-      isFeatured: false,
-    ),
-    AiAppItem(
-      id: 'wolframalpha',
-      name: 'WolframAlpha',
-      provider: 'Wolfram Research',
-      category: 'Math & Science Solvers',
-      description: 'Definitive computational knowledge engine for calculus derivatives, differential equations, physics mechanics, and chemistry stoichiometry.',
-      tag: 'Exact Mathematical Truth',
-      iconUrl: 'https://www.wolframalpha.com/favicon.ico',
-      webUrl: 'https://www.wolframalpha.com',
-      playStoreUrl: 'https://play.google.com/store/apps/details?id=com.wolfram.android.alpha',
-      highlights: ['Exact Symbolic Math', 'Physics Engine', 'Step-by-Step Solutions', 'Academic Gold Standard'],
-      rating: 4.9,
-      isFeatured: false,
-    ),
-    AiAppItem(
-      id: 'perplexity',
-      name: 'Perplexity AI',
-      provider: 'Perplexity AI',
-      category: 'Research & Notebooks',
-      description: 'Conversational answer engine combining AI synthesis with live academic and web citations for research papers.',
-      tag: 'Academic Search & Citations',
-      iconUrl: 'https://www.perplexity.ai/favicon.ico',
-      webUrl: 'https://www.perplexity.ai',
-      playStoreUrl: 'https://play.google.com/store/apps/details?id=ai.perplexity.app.android',
-      highlights: ['Source Citations', 'Pro Search (Wolfram + Code)', 'Collection Folders', 'Academic Filter'],
-      rating: 4.9,
-      isFeatured: false,
-    ),
-    AiAppItem(
-      id: 'quillbot',
-      name: 'QuillBot AI',
-      provider: 'Learneo / QuillBot',
-      category: 'Writing & Summarizers',
-      description: 'Top-tier paraphrasing tool, grammar checker, plagiarism scanner, and summarizer for academic thesis and reports.',
-      tag: 'Academic Rewriter',
-      iconUrl: 'https://quillbot.com/favicon.ico',
-      webUrl: 'https://quillbot.com',
-      playStoreUrl: 'https://play.google.com/store/apps/details?id=com.quillbot.android',
-      highlights: ['Academic Paraphrasing', 'Grammar Scan', 'Citation Generator', 'Article Summarizer'],
-      rating: 4.7,
-      isFeatured: false,
+      id: 'notebooklm',
+      name: 'NotebookLM',
+      provider: 'Google Labs',
+      category: 'Research',
+      description: 'Personalized AI research companion grounded strictly in your uploaded notes, Ethiopian textbooks, and generating audio podcast discussions.',
+      tag: 'Official Google App',
+      packageName: 'com.google.android.apps.labs.language.tailwind',
+      playStoreUrl: 'https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind',
+      officialWebUrl: 'https://notebooklm.google.com',
+      capabilities: [
+        'Strict PDF Grounding',
+        'Audio Overview Podcasts',
+        'Source Citations with Page Numbers',
+        'Custom Study Guide Generation',
+        'Zero Hallucinations',
+      ],
+      brandColor: Color(0xFF2563EB),
+      secondaryColor: Color(0xFF7C3AED),
+      iconData: Icons.menu_book_rounded,
+      isTopApp: false,
     ),
   ];
+
+  static AiAppItem? findById(String id) {
+    for (final app in apps) {
+      if (app.id == id) return app;
+    }
+    return null;
+  }
 }

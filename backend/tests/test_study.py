@@ -15,60 +15,75 @@ engine = create_engine(
 )
 TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
-Base.metadata.create_all(bind=engine)
-
-def override_get_db():
-    db = TestingSessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
-
-app.dependency_overrides[get_db] = override_get_db
-
 client = TestClient(app)
 
+
+@pytest.fixture(autouse=True)
+def isolated_study_db():
+    Base.metadata.create_all(bind=engine)
+    prev = app.dependency_overrides.copy()
+
+    def override_get_db():
+        db = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    try:
+        yield
+    finally:
+        app.dependency_overrides = prev
+
+
 def test_study_planner_and_flashcards():
-    # Register & Login
-    client.post("/api/v1/auth/register", json={"email": "study_user@smartlearn.ai", "full_name": "Study User", "password": "pass123password", "role": "student"})
-    token = client.post("/api/v1/auth/login", json={"email": "study_user@smartlearn.ai", "password": "pass123password"}).json()["access_token"]
+    client.post(
+        "/api/v1/auth/register",
+        json={"email": "study_user@smartlearn.ai", "full_name": "Study User", "password": "pass123password", "role": "student"},
+    )
+    token = client.post(
+        "/api/v1/auth/login",
+        json={"email": "study_user@smartlearn.ai", "password": "pass123password"},
+    ).json()["access_token"]
     headers = {"Authorization": f"Bearer {token}"}
 
-    # 1. Study Task
     task_res = client.post(
         "/api/v1/study/tasks",
         json={"title": "Review AI Chapter", "priority": "High"},
-        headers=headers
+        headers=headers,
     )
     assert task_res.status_code == 201
     task_id = task_res.json()["id"]
 
     comp_res = client.put(f"/api/v1/study/tasks/{task_id}/complete", headers=headers)
     assert comp_res.status_code == 200
-    assert comp_res.json()["is_completed"] == True
+    assert comp_res.json()["is_completed"] is True
 
-    # 2. Flashcard Deck
     deck_res = client.post(
         "/api/v1/study/decks",
         json={"title": "FastAPI Terms", "description": "Backend study"},
-        headers=headers
+        headers=headers,
     )
     assert deck_res.status_code == 201
     deck_id = deck_res.json()["id"]
 
     card_res = client.post(
         "/api/v1/study/flashcards",
-        json={"deck_id": deck_id, "front_content": "What is dependency injection in FastAPI?", "back_content": "Depends()"},
-        headers=headers
+        json={
+            "deck_id": deck_id,
+            "front_content": "What is dependency injection in FastAPI?",
+            "back_content": "Depends()",
+        },
+        headers=headers,
     )
     assert card_res.status_code == 201
     card_id = card_res.json()["id"]
 
-    # Review Flashcard (Perfect score: 5)
     rev_res = client.post(
         f"/api/v1/study/flashcards/{card_id}/review",
         json={"quality": 5},
-        headers=headers
+        headers=headers,
     )
     assert rev_res.status_code == 200
     assert rev_res.json()["next_review_date"] is not None

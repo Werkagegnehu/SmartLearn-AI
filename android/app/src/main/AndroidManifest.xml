@@ -1,12 +1,18 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+    <uses-permission android:name="android.permission.CAMERA"/>
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30"/>
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
+    <uses-feature android:name="android.hardware.camera" android:required="false"/>
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false"/>
 
     <application
         android:label="SmartLearn AI"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
-        android:usesCleartextTraffic="true"
         android:networkSecurityConfig="@xml/network_security_config">
         <activity
             android:name=".MainActivity"
@@ -43,8 +49,59 @@
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
     <queries>
         <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="https"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="http"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="market"/>
+        </intent>
+        <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>
         </intent>
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE"/>
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.GET_CONTENT"/>
+            <data android:mimeType="image/*"/>
+        </intent>
+        <!-- Supported AI Applications Package Visibility (Google Play compliant) -->
+        <package android:name="com.openai.chatgpt" />
+        <package android:name="com.google.android.apps.bard" />
+        <package android:name="com.anthropic.claude" />
+        <package android:name="com.deepseek.chat" />
+        <package android:name="ai.perplexity.app.android" />
+        <package android:name="com.microsoft.copilot" />
+        <package android:name="com.microblink.photomath" />
+        <package android:name="ai.x.grok" />
+        <package android:name="com.google.android.apps.labs.language.tailwind" />
+        <!-- Education App Store Catalog Package Visibility (Specific Packages Only) -->
+        <package android:name="com.appdash.ethiopian_textbooks" />
+        <package android:name="com.ethio.edu" />
+        <package android:name="com.ethiotextbooks.app" />
+        <package android:name="com.binaryabyssinia.ethio_books_all_grades" />
+        <package android:name="org.coursera.android" />
+        <package android:name="org.edx.mobile" />
+        <package android:name="com.google.android.apps.classroom" />
+        <package android:name="org.readera" />
+        <package android:name="com.adobe.reader" />
+        <package android:name="com.xodo.pdf.reader" />
+        <package android:name="org.geogebra.android.suite" />
+        <package android:name="org.geogebra.android.geometry" />
+        <package android:name="com.desmos.calculator" />
+        <package android:name="com.desmos.scientific" />
+        <package android:name="edu.colorado.phet.androidapp" />
+        <package android:name="com.duolingo" />
+        <package android:name="uk.co.bbc.learningenglish" />
+        <package android:name="org.khanacademy.android" />
+        <package android:name="com.ted.android" />
+        <package android:name="com.ichi2.anki" />
+        <package android:name="com.quizlet.quizletandroid" />
     </queries>
 </manifest>

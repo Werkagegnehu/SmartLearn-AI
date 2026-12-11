@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:smartlearn_ai/core/constants/app_colors.dart';
+import 'package:smartlearn_ai/core/localization/app_localizations.dart';
 import 'package:smartlearn_ai/core/widgets/gradient_card.dart';
 
 enum PomodoroMode {
@@ -99,13 +100,13 @@ class _PomodoroTimerViewState extends State<PomodoroTimerView> {
               color: AppColors.primary,
             ),
             const SizedBox(width: 8),
-            Text(_mode == PomodoroMode.focus ? 'Focus Session Completed! 🎉' : 'Break Ended!'),
+            Text(_mode == PomodoroMode.focus ? ctx.tr('focus_session_completed') : ctx.tr('break_ended')),
           ],
         ),
         content: Text(
           _mode == PomodoroMode.focus
-              ? 'Awesome job! You completed a 25-minute Pomodoro study sprint. Take a 5-minute break.'
-              : 'Break time is over! Ready to dive back into your studies?',
+              ? ctx.tr('focus_completed_desc')
+              : ctx.tr('break_ended_desc'),
         ),
         actions: [
           ElevatedButton(
@@ -117,7 +118,7 @@ class _PomodoroTimerViewState extends State<PomodoroTimerView> {
                 _switchMode(PomodoroMode.focus);
               }
             },
-            child: Text(_mode == PomodoroMode.focus ? 'Start 5m Break' : 'Start Focus Session'),
+            child: Text(_mode == PomodoroMode.focus ? ctx.tr('start_5m_break') : ctx.tr('start_focus_session')),
           ),
         ],
       ),
@@ -139,47 +140,58 @@ class _PomodoroTimerViewState extends State<PomodoroTimerView> {
   @override
   Widget build(BuildContext context) {
     final progress = 1.0 - (_secondsRemaining / _mode.defaultSeconds);
+    final screenWidth = MediaQuery.of(context).size.width;
+    final screenHeight = MediaQuery.of(context).size.height;
+    // Smaller dial on compact phones (< 640px height or narrow phones)
+    final isCompact = screenHeight < 700 || screenWidth < 380;
+    final dialSize = isCompact ? 180.0 : 220.0;
+    final timerFontSize = isCompact ? 38.0 : 48.0;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      physics: const BouncingScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(16, isCompact ? 8 : 14, 16, 28),
       child: Column(
         children: [
-          // Mode Toggle Chips
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          // ── Mode Toggle Chips ──────────────────────────────────────────
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 6,
+            runSpacing: 6,
             children: PomodoroMode.values.map((mode) {
               final isSelected = _mode == mode;
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: ChoiceChip(
-                  avatar: Icon(mode.icon, size: 16, color: isSelected ? Colors.white : mode.themeColor),
-                  label: Text(mode.label),
-                  selected: isSelected,
-                  selectedColor: mode.themeColor,
-                  labelStyle: TextStyle(
-                    color: isSelected ? Colors.white : null,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                    fontSize: 12.5,
-                  ),
-                  onSelected: (selected) {
-                    if (selected) _switchMode(mode);
-                  },
+              final modeLabel = switch (mode) {
+                PomodoroMode.focus      => context.tr('pomodoro_focus_session'),
+                PomodoroMode.shortBreak => context.tr('pomodoro_short_break'),
+                PomodoroMode.longBreak  => context.tr('pomodoro_long_break'),
+              };
+              return ChoiceChip(
+                avatar: Icon(mode.icon, size: 15, color: isSelected ? Colors.white : mode.themeColor),
+                label: Text(modeLabel, overflow: TextOverflow.ellipsis),
+                selected: isSelected,
+                selectedColor: mode.themeColor,
+                labelStyle: TextStyle(
+                  color: isSelected ? Colors.white : null,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                  fontSize: 12,
                 ),
+                onSelected: (selected) {
+                  if (selected) _switchMode(mode);
+                },
               );
             }).toList(),
           ),
-          const SizedBox(height: 36),
+          SizedBox(height: isCompact ? 16 : 22),
 
-          // Circular Timer Display
+          // ── Circular Timer ─────────────────────────────────────────────
           Stack(
             alignment: Alignment.center,
             children: [
               SizedBox(
-                width: 240,
-                height: 240,
+                width: dialSize,
+                height: dialSize,
                 child: CircularProgressIndicator(
                   value: progress,
-                  strokeWidth: 12,
+                  strokeWidth: 10,
                   backgroundColor: _mode.themeColor.withOpacity(0.15),
                   valueColor: AlwaysStoppedAnimation<Color>(_mode.themeColor),
                   strokeCap: StrokeCap.round,
@@ -191,61 +203,68 @@ class _PomodoroTimerViewState extends State<PomodoroTimerView> {
                   Text(
                     _formatTime(_secondsRemaining),
                     style: TextStyle(
-                      fontSize: 48,
+                      fontSize: timerFontSize,
                       fontWeight: FontWeight.w900,
                       color: _mode.themeColor,
                       letterSpacing: -1,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Text(
-                    _isRunning ? 'FOCUSING' : 'PAUSED',
+                    _isRunning ? context.tr('status_focusing') : context.tr('status_paused'),
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: 11,
                       fontWeight: FontWeight.bold,
                       color: Colors.grey.shade500,
-                      letterSpacing: 1.5,
+                      letterSpacing: 1.4,
                     ),
                   ),
                 ],
               ),
             ],
           ),
-          const SizedBox(height: 36),
+          SizedBox(height: isCompact ? 16 : 22),
 
-          // Controls Row (Start/Pause, Reset, Skip)
+          // ── Controls Row ───────────────────────────────────────────────
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               IconButton.filledTonal(
-                iconSize: 28,
-                padding: const EdgeInsets.all(16),
+                iconSize: 22,
+                padding: EdgeInsets.all(isCompact ? 10 : 14),
                 icon: const Icon(Icons.refresh),
-                tooltip: 'Reset Timer',
+                tooltip: context.tr('reset_timer'),
                 onPressed: _resetTimer,
               ),
-              const SizedBox(width: 20),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: _mode.themeColor,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                  elevation: 4,
+              const SizedBox(width: 12),
+              Flexible(
+                child: ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _mode.themeColor,
+                    foregroundColor: Colors.white,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isCompact ? 18 : 24,
+                      vertical: isCompact ? 12 : 14,
+                    ),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                    elevation: 4,
+                  ),
+                  icon: Icon(_isRunning ? Icons.pause : Icons.play_arrow, size: 24),
+                  label: Text(
+                    _isRunning ? context.tr('pause') : context.tr('start_focus'),
+                    style: TextStyle(fontSize: isCompact ? 14 : 16, fontWeight: FontWeight.bold),
+                    overflow: TextOverflow.ellipsis,
+                    maxLines: 1,
+                  ),
+                  onPressed: _toggleTimer,
                 ),
-                icon: Icon(_isRunning ? Icons.pause : Icons.play_arrow, size: 28),
-                label: Text(
-                  _isRunning ? 'Pause' : 'Start Focus',
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                ),
-                onPressed: _toggleTimer,
               ),
-              const SizedBox(width: 20),
+              const SizedBox(width: 12),
               IconButton.filledTonal(
-                iconSize: 28,
-                padding: const EdgeInsets.all(16),
+                iconSize: 22,
+                padding: EdgeInsets.all(isCompact ? 10 : 14),
                 icon: const Icon(Icons.skip_next),
-                tooltip: 'Skip to Next',
+                tooltip: context.tr('skip_to_next'),
                 onPressed: () {
                   if (_mode == PomodoroMode.focus) {
                     _switchMode(PomodoroMode.shortBreak);
@@ -256,38 +275,55 @@ class _PomodoroTimerViewState extends State<PomodoroTimerView> {
               ),
             ],
           ),
-          const SizedBox(height: 32),
+          SizedBox(height: isCompact ? 16 : 22),
 
-          // Session Stats Mini Card
+          // ── Session Stats Card ─────────────────────────────────────────
           GradientCard(
-            padding: const EdgeInsets.all(18),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _buildStatItem('🍅 Pomodoros', '$_completedSessions completed'),
-                Container(width: 1, height: 36, color: Colors.grey.withOpacity(0.3)),
-                _buildStatItem('⏱️ Focus Time', '$_totalFocusMinutes mins today'),
-              ],
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+            child: IntrinsicHeight(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _buildStatItem(
+                      Icons.local_fire_department_rounded,
+                      Colors.deepOrangeAccent,
+                      'Pomodoros',
+                      '$_completedSessions completed',
+                    ),
+                  ),
+                  VerticalDivider(color: Colors.grey.withOpacity(0.3), width: 1, thickness: 1),
+                  Expanded(
+                    child: _buildStatItem(
+                      Icons.timer_outlined,
+                      AppColors.primary,
+                      'Focus Time',
+                      '$_totalFocusMinutes mins today',
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
 
-          // Ethiopian Academic Motivation Banner
+          // ── Motivation Tip ─────────────────────────────────────────────
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: Colors.amber.withOpacity(0.12),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: Colors.amber.withOpacity(0.3)),
             ),
-            child: const Row(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.lightbulb_outline, color: Colors.amber, size: 24),
-                SizedBox(width: 12),
+                const Icon(Icons.lightbulb_outline, color: Colors.amber, size: 20),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Study Hack: Complete 4 Pomodoro sessions (100 minutes) per subject to maximize long-term memory retention for national exams.',
-                    style: TextStyle(fontSize: 12.5, height: 1.4),
+                    context.tr('study_hack_pomodoro'),
+                    style: const TextStyle(fontSize: 12, height: 1.4),
+                    overflow: TextOverflow.visible,
                   ),
                 ),
               ],
@@ -298,13 +334,37 @@ class _PomodoroTimerViewState extends State<PomodoroTimerView> {
     );
   }
 
-  Widget _buildStatItem(String title, String value) {
-    return Column(
-      children: [
-        Text(title, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 4),
-        Text(value, style: TextStyle(color: Colors.grey.shade600, fontSize: 12)),
-      ],
+  Widget _buildStatItem(IconData icon, Color iconColor, String title, String value) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: iconColor),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  title,
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 1,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: TextStyle(color: Colors.grey.shade600, fontSize: 11),
+            overflow: TextOverflow.ellipsis,
+            maxLines: 1,
+          ),
+        ],
+      ),
     );
   }
 }

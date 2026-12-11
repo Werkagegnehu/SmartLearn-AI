@@ -17,6 +17,8 @@ class AppearanceSettingsNotifier extends StateNotifier<AppearanceSettings> {
     _loadPreferences();
   }
 
+  bool _hasManualMutation = false;
+
   static const String _keyThemeMode = 'app_theme_mode';
   static const String _keyColorPreset = 'app_color_preset';
   static const String _keyAmoled = 'app_amoled_mode';
@@ -27,6 +29,7 @@ class AppearanceSettingsNotifier extends StateNotifier<AppearanceSettings> {
 
   Future<void> _loadPreferences() async {
     final prefs = await SharedPreferences.getInstance();
+    if (_hasManualMutation) return;
 
     final modeStr = prefs.getString(_keyThemeMode);
     ThemeMode mode = ThemeMode.system;
@@ -68,12 +71,14 @@ class AppearanceSettingsNotifier extends StateNotifier<AppearanceSettings> {
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {
+    _hasManualMutation = true;
     state = state.copyWith(themeMode: mode);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyThemeMode, mode.name);
   }
 
   Future<void> setColorPreset(AppColorPreset preset) async {
+    _hasManualMutation = true;
     state = state.copyWith(colorPreset: preset);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyColorPreset, preset.name);
@@ -107,5 +112,12 @@ class AppearanceSettingsNotifier extends StateNotifier<AppearanceSettings> {
     state = state.copyWith(animationSpeed: speed);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble(_keySpeed, speed);
+  }
+
+  Future<void> setThemeModeFromString(String modeName) async {
+    ThemeMode mode = ThemeMode.system;
+    if (modeName == 'light') mode = ThemeMode.light;
+    if (modeName == 'dark') mode = ThemeMode.dark;
+    await setThemeMode(mode);
   }
 }

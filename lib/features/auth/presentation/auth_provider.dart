@@ -8,19 +8,21 @@ class AuthState {
   final AuthStatus status;
   final UserAuthModel? user;
   final String? errorMessage;
+  final String? errorCode;
 
   AuthState({
     required this.status,
     this.user,
     this.errorMessage,
+    this.errorCode,
   });
 
   factory AuthState.initial() => AuthState(status: AuthStatus.initial);
   factory AuthState.loading() => AuthState(status: AuthStatus.loading);
   factory AuthState.authenticated(UserAuthModel user) =>
       AuthState(status: AuthStatus.authenticated, user: user);
-  factory AuthState.unauthenticated([String? message]) =>
-      AuthState(status: AuthStatus.unauthenticated, errorMessage: message);
+  factory AuthState.unauthenticated([String? message, String? errorCode]) =>
+      AuthState(status: AuthStatus.unauthenticated, errorMessage: message, errorCode: errorCode);
 }
 
 final authStateProvider = StateNotifierProvider<AuthNotifier, AuthState>((ref) {
@@ -36,7 +38,21 @@ class AuthNotifier extends StateNotifier<AuthState> {
   }
 
   Future<void> checkAuthStatus() async {
-    // 1. Instant auto-login from local cached session if present
+    final rememberMe = await _repository.storage.getRememberMe();
+    if (!rememberMe) {
+      await _repository.logout();
+      state = AuthState.unauthenticated();
+      return;
+    }
+
+    final token = await _repository.storage.getAccessToken();
+    if (token == null || token.isEmpty) {
+      await CredentialManager.clearCachedUserProfile();
+      state = AuthState.unauthenticated();
+      return;
+    }
+
+    // Optimistic restore only when a remembered secure session token exists
     final cached = await CredentialManager.getCachedUserProfile();
     if (cached != null) {
       state = AuthState.authenticated(UserAuthModel.fromJson(cached));
@@ -44,19 +60,15 @@ class AuthNotifier extends StateNotifier<AuthState> {
       state = AuthState.loading();
     }
 
-    // 2. Silently verify or refresh session in the background
+    // Verify or refresh session cleanly with backend
     try {
-      final token = await _repository.storage.getAccessToken();
-      if (token != null && token.isNotEmpty) {
-        final freshUser = await _repository.getCurrentUser();
-        state = AuthState.authenticated(freshUser);
-        await CredentialManager.cacheUserProfile(freshUser.toJson());
-      } else if (cached == null) {
-        state = AuthState.unauthenticated();
-      }
-    } catch (_) {
-      // If server is offline, keep cached user session so app doesn't log user out
-      if (cached == null) {
+      final freshUser = await _repository.getCurrentUser();
+      state = AuthState.authenticated(freshUser);
+      await CredentialManager.cacheUserProfile(freshUser.toJson());
+    } catch (e) {
+      final msg = e.toString();
+      if (msg.contains('Session expired') || cached == null) {
+        await _repository.logout();
         state = AuthState.unauthenticated();
       }
     }
@@ -67,6 +79,8 @@ class AuthNotifier extends StateNotifier<AuthState> {
     try {
       final user = await _repository.login(email, password);
       state = AuthState.authenticated(user);
+    } on EmailNotVerifiedException catch (e) {
+      state = AuthState.unauthenticated(e.message, 'EMAIL_NOT_VERIFIED');
     } catch (e) {
       state = AuthState.unauthenticated(e.toString().replaceAll('Exception: ', ''));
     }
@@ -100,6 +114,25 @@ class AuthNotifier extends StateNotifier<AuthState> {
     } catch (e) {
       state = AuthState.unauthenticated(e.toString().replaceAll('Exception: ', ''));
     }
+  }
+
+  Future<void> updateUser(UserAuthModel user) async {
+    state = AuthState.authenticated(user);
+    try {
+      await CredentialManager.cacheUserProfile(user.toJson());
+      await CredentialManager.addAccountToLocalList(
+        email: user.email,
+        fullName: user.fullName,
+        role: user.role,
+      );
+    } catch (_) {}
+  }
+
+  Future<void> refreshUser() async {
+    try {
+      final user = await _repository.getCurrentUser();
+      await updateUser(user);
+    } catch (_) {}
   }
 
   Future<void> logout() async {

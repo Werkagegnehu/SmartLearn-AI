@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:smartlearn_ai/core/localization/app_localizations.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:percent_indicator/percent_indicator.dart';
 import 'package:smartlearn_ai/features/analytics/presentation/analytics_provider.dart';
@@ -20,7 +21,7 @@ class AnalyticsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Learning Analytics & Progress'),
+        title: Text(context.tr('learning_analytics_progress')),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -40,7 +41,7 @@ class AnalyticsScreen extends ConsumerWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'LEVEL ${data.level}',
+                              context.tr('level_upper_n', {'level': '${data.level}'}),
                               style: const TextStyle(
                                 color: Colors.white70,
                                 fontWeight: FontWeight.bold,
@@ -49,7 +50,7 @@ class AnalyticsScreen extends ConsumerWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              '${data.xpPoints} XP',
+                              context.tr('n_xp_label', {'xp': '${data.xpPoints}'}),
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 28,
@@ -83,11 +84,14 @@ class AnalyticsScreen extends ConsumerWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          '${data.xpPoints % 500} / 500 XP to Level ${data.level + 1}',
+                          context.tr('xp_progress_next_level', {
+                            'xp': '${data.xpPoints % 500}',
+                            'level': '${data.level + 1}',
+                          }),
                           style: const TextStyle(color: Colors.white70, fontSize: 12),
                         ),
                         Text(
-                          '🔥 ${data.studyStreakDays} Day Streak',
+                          context.tr('n_day_streak', {'days': '${data.studyStreakDays}'}),
                           style: const TextStyle(color: Colors.amber, fontWeight: FontWeight.bold, fontSize: 13),
                         ),
                       ],
@@ -107,7 +111,7 @@ class AnalyticsScreen extends ConsumerWidget {
                   Expanded(
                     child: _buildMetricCard(
                       context,
-                      title: 'Study Hours',
+                      title: context.tr('study_hours_label'),
                       value: '${data.totalStudyHours}h',
                       icon: Icons.access_time_filled,
                       color: AppColors.secondary,
@@ -117,7 +121,7 @@ class AnalyticsScreen extends ConsumerWidget {
                   Expanded(
                     child: _buildMetricCard(
                       context,
-                      title: 'Avg Exam Score',
+                      title: context.tr('avg_exam_score_label'),
                       value: '${data.averageQuizScore}%',
                       icon: Icons.grade,
                       color: AppColors.success,
@@ -147,17 +151,17 @@ class AnalyticsScreen extends ConsumerWidget {
                         child: const Icon(Icons.auto_awesome, color: AppColors.primary, size: 20),
                       ),
                       const SizedBox(width: 12),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'AI Diagnostic & Grade Forecast',
-                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                              context.tr('ai_diagnostic_forecast'),
+                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
                             ),
                             Text(
-                              'Predictive academic intelligence engine',
-                              style: TextStyle(color: Colors.grey, fontSize: 11),
+                              context.tr('predictive_engine_sub'),
+                              style: const TextStyle(color: Colors.grey, fontSize: 11),
                             ),
                           ],
                         ),
@@ -168,9 +172,9 @@ class AnalyticsScreen extends ConsumerWidget {
                           color: Colors.green.withOpacity(0.15),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Text(
-                          'Pred. 3.86 GPA',
-                          style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 11),
+                        child: Text(
+                          context.tr('pred_gpa_sample'),
+                          style: const TextStyle(color: Colors.green, fontWeight: FontWeight.bold, fontSize: 11),
                         ),
                       ),
                     ],
@@ -187,9 +191,9 @@ class AnalyticsScreen extends ConsumerWidget {
                               fontSize: 12.5,
                               color: isDark ? Colors.grey.shade300 : Colors.grey.shade800,
                             ),
-                            children: const [
-                              TextSpan(text: 'Urgent Focus: ', style: TextStyle(fontWeight: FontWeight.bold)),
-                              TextSpan(text: 'Calculus Integrals is at 64% mastery. Practice 5 problems today to secure an A grade.'),
+                            children: [
+                              TextSpan(text: context.tr('urgent_focus_colon'), style: const TextStyle(fontWeight: FontWeight.bold)),
+                              TextSpan(text: context.tr('calculus_urgent_desc')),
                             ],
                           ),
                         ),
@@ -207,7 +211,7 @@ class AnalyticsScreen extends ConsumerWidget {
                         );
                       },
                       icon: const Icon(Icons.alarm_add, size: 16),
-                      label: const Text('Start 25m Focus Session on Calculus', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                      label: Text(context.tr('start_calculus_pomodoro'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.primary,
                         side: const BorderSide(color: AppColors.primary),
@@ -222,9 +226,9 @@ class AnalyticsScreen extends ConsumerWidget {
             const SizedBox(height: 24),
 
             // Weekly Hours Bar Chart
-            const Text(
-              'Weekly Study Hours Distribution',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            Text(
+              context.tr('weekly_study_dist'),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
             GradientCard(
@@ -233,7 +237,15 @@ class AnalyticsScreen extends ConsumerWidget {
                 height: 200,
                 child: weeklyHoursAsync.when(
                   data: (hours) {
-                    final days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+                    final days = [
+                      context.tr('day_mon'),
+                      context.tr('day_tue'),
+                      context.tr('day_wed'),
+                      context.tr('day_thu'),
+                      context.tr('day_fri'),
+                      context.tr('day_sat'),
+                      context.tr('day_sun'),
+                    ];
                     return BarChart(
                       BarChartData(
                         maxY: 6,
@@ -288,16 +300,16 @@ class AnalyticsScreen extends ConsumerWidget {
                     );
                   },
                   loading: () => const Center(child: CircularProgressIndicator()),
-                  error: (_, __) => const Center(child: Text('Chart data unavailable')),
+                  error: (_, __) => Center(child: Text(context.tr('chart_data_unavailable'))),
                 ),
               ),
             ),
             const SizedBox(height: 24),
 
             // Topic Mastery & Weak Areas
-            const Text(
-              'Topic Mastery & Weak Areas',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            Text(
+              context.tr('topic_mastery_weak'),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
             topicsAsync.when(
@@ -327,9 +339,9 @@ class AnalyticsScreen extends ConsumerWidget {
                                         color: AppColors.error.withOpacity(0.15),
                                         borderRadius: BorderRadius.circular(4),
                                       ),
-                                      child: const Text(
-                                        'Needs Review',
-                                        style: TextStyle(color: AppColors.error, fontSize: 10, fontWeight: FontWeight.bold),
+                                      child: Text(
+                                        context.tr('needs_review'),
+                                        style: const TextStyle(color: AppColors.error, fontSize: 10, fontWeight: FontWeight.bold),
                                       ),
                                     ),
                                   ],
@@ -366,9 +378,9 @@ class AnalyticsScreen extends ConsumerWidget {
             const SizedBox(height: 24),
 
             // Achievements Section
-            const Text(
-              'Unlocked Badges & Milestones',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            Text(
+              context.tr('unlocked_badges_milestones'),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
             badgesAsync.when(

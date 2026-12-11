@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:smartlearn_ai/core/localization/app_localizations.dart';
 import 'package:smartlearn_ai/core/theme/appearance_settings.dart';
 import 'package:smartlearn_ai/core/theme/theme_provider.dart';
 import 'package:smartlearn_ai/core/widgets/gradient_card.dart';
@@ -16,16 +17,16 @@ class AppearanceSettingsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Appearance & Theme Studio'),
+        title: Text(context.tr('appearance_theme_studio')),
         centerTitle: false,
       ),
       body: ListView(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
         children: [
           // Live Dynamic Preview Card
-          const Text(
-            'Live Interface Preview',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+          Text(
+            context.tr('live_interface_preview'),
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 10),
 
@@ -56,49 +57,60 @@ class AppearanceSettingsScreen extends ConsumerWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(8),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [settings.colorPreset.primary, settings.colorPreset.secondary],
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                colors: [settings.colorPreset.primary, settings.colorPreset.secondary],
+                              ),
+                              borderRadius: BorderRadius.circular(10),
                             ),
-                            borderRadius: BorderRadius.circular(10),
+                            child: const Icon(Icons.school, color: Colors.white, size: 20),
                           ),
-                          child: const Icon(Icons.school, color: Colors.white, size: 20),
-                        ),
-                        const SizedBox(width: 10),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'SmartLearn AI Mobile',
-                              style: TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
-                                color: isDark ? Colors.white : Colors.black87,
-                              ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  context.tr('smartlearn_ai_mobile'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15,
+                                    color: isDark ? Colors.white : Colors.black87,
+                                  ),
+                                ),
+                                Text(
+                                  context.tr('font_colon_name', {'font': settings.fontChoice.label}),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                                  ),
+                                ),
+                              ],
                             ),
-                            Text(
-                              'Font: ${settings.fontChoice.label}',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                          ),
+                        ],
+                      ),
                     ),
+                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: settings.colorPreset.secondary.withOpacity(0.15),
+                        color: settings.colorPreset.secondary.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
                         settings.colorPreset.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: settings.colorPreset.secondary,
                           fontSize: 11,
@@ -110,7 +122,7 @@ class AppearanceSettingsScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  'Continuous learning powered by DeepSeek R1, ChatGPT & Gemini.',
+                  context.tr('preview_desc_ai'),
                   style: TextStyle(
                     fontSize: 13,
                     height: 1.4,
@@ -131,7 +143,7 @@ class AppearanceSettingsScreen extends ConsumerWidget {
                           ),
                           padding: const EdgeInsets.symmetric(vertical: 12),
                         ),
-                        child: const Text('Primary Action', style: TextStyle(fontWeight: FontWeight.bold)),
+                        child: Text(context.tr('primary_action'), style: const TextStyle(fontWeight: FontWeight.bold)),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -145,7 +157,7 @@ class AppearanceSettingsScreen extends ConsumerWidget {
                         ),
                         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
                       ),
-                      child: const Text('Outline'),
+                      child: Text(context.tr('outline_btn')),
                     ),
                   ],
                 ),
@@ -155,9 +167,9 @@ class AppearanceSettingsScreen extends ConsumerWidget {
           const SizedBox(height: 24),
 
           // Theme Mode Switcher
-          const Text(
-            'Theme Mode',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+          Text(
+            context.tr('theme_mode'),
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 10),
           Container(
@@ -169,19 +181,22 @@ class AppearanceSettingsScreen extends ConsumerWidget {
             child: Row(
               children: [
                 _buildModeTab(
-                  label: 'System',
+                  context: context,
+                  label: context.tr('theme_system'),
                   icon: Icons.brightness_auto,
                   isSelected: settings.themeMode == ThemeMode.system,
                   onTap: () => notifier.setThemeMode(ThemeMode.system),
                 ),
                 _buildModeTab(
-                  label: 'Light',
+                  context: context,
+                  label: context.tr('theme_light'),
                   icon: Icons.wb_sunny_rounded,
                   isSelected: settings.themeMode == ThemeMode.light,
                   onTap: () => notifier.setThemeMode(ThemeMode.light),
                 ),
                 _buildModeTab(
-                  label: 'Dark',
+                  context: context,
+                  label: context.tr('theme_dark'),
                   icon: Icons.nightlight_round,
                   isSelected: settings.themeMode == ThemeMode.dark,
                   onTap: () => notifier.setThemeMode(ThemeMode.dark),
@@ -196,8 +211,8 @@ class AppearanceSettingsScreen extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('True AMOLED Midnight Black', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-              subtitle: const Text('Uses pure #000000 on OLED screens for zero pixel power and ultra contrast', style: TextStyle(fontSize: 11)),
+              title: Text(context.tr('amoled_midnight_black'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              subtitle: Text(context.tr('amoled_midnight_desc'), style: const TextStyle(fontSize: 11)),
               secondary: const Icon(Icons.contrast, color: Colors.blueAccent),
               value: settings.isAmoledBlack,
               onChanged: (val) => notifier.setAmoledBlack(val),
@@ -206,9 +221,9 @@ class AppearanceSettingsScreen extends ConsumerWidget {
           const SizedBox(height: 24),
 
           // Color Palette Presets
-          const Text(
-            'Color Theme Presets',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+          Text(
+            context.tr('color_theme_presets'),
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 10),
 
@@ -264,9 +279,9 @@ class AppearanceSettingsScreen extends ConsumerWidget {
           const SizedBox(height: 24),
 
           // Typography Choice
-          const Text(
-            'Typography & Font Family',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+          Text(
+            context.tr('typography_font_family'),
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 10),
 
@@ -320,12 +335,15 @@ class AppearanceSettingsScreen extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Card Corner Radius',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+              Expanded(
+                child: Text(
+                  context.tr('card_corner_radius'),
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+                ),
               ),
+              const SizedBox(width: 8),
               Text(
-                '${settings.cardRadius.toInt()} px',
+                context.tr('n_px', {'px': '${settings.cardRadius.toInt()}'}),
                 style: TextStyle(fontWeight: FontWeight.bold, color: settings.colorPreset.primary),
               ),
             ],
@@ -336,15 +354,15 @@ class AppearanceSettingsScreen extends ConsumerWidget {
             max: 30.0,
             divisions: 4,
             activeColor: settings.colorPreset.primary,
-            label: '${settings.cardRadius.toInt()} px',
+            label: context.tr('n_px', {'px': '${settings.cardRadius.toInt()}'}),
             onChanged: (val) => notifier.setCardRadius(val),
           ),
           const SizedBox(height: 14),
 
           // Animation Settings
-          const Text(
-            'Motion & Physics Animation',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
+          Text(
+            context.tr('motion_physics_anim'),
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 10),
 
@@ -352,8 +370,8 @@ class AppearanceSettingsScreen extends ConsumerWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text('Tactile Touch Animations', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-              subtitle: const Text('Spring physics scale effect on tapping cards and buttons', style: TextStyle(fontSize: 11)),
+              title: Text(context.tr('tactile_touch_anims'), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              subtitle: Text(context.tr('tactile_touch_desc'), style: const TextStyle(fontSize: 11)),
               secondary: Icon(Icons.touch_app, color: settings.colorPreset.primary),
               value: settings.enableAnimations,
               onChanged: (val) => notifier.setEnableAnimations(val),
@@ -366,23 +384,29 @@ class AppearanceSettingsScreen extends ConsumerWidget {
   }
 
   Widget _buildModeTab({
+    required BuildContext context,
     required String label,
     required IconData icon,
     required bool isSelected,
     required VoidCallback onTap,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final activeBg = isDark ? const Color(0xFF334155) : Colors.white;
+    final activeFg = isDark ? Colors.white : const Color(0xFF0F172A);
+    final inactiveFg = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+
     return Expanded(
       child: GestureDetector(
         onTap: onTap,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 10),
           decoration: BoxDecoration(
-            color: isSelected ? Colors.white : Colors.transparent,
+            color: isSelected ? activeBg : Colors.transparent,
             borderRadius: BorderRadius.circular(12),
             boxShadow: isSelected
                 ? [
                     BoxShadow(
-                      color: Colors.black.withOpacity(0.06),
+                      color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.06),
                       blurRadius: 4,
                       offset: const Offset(0, 2),
                     ),
@@ -395,15 +419,19 @@ class AppearanceSettingsScreen extends ConsumerWidget {
               Icon(
                 icon,
                 size: 16,
-                color: isSelected ? Colors.black87 : Colors.grey,
+                color: isSelected ? activeFg : inactiveFg,
               ),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                  color: isSelected ? Colors.black87 : Colors.grey,
-                  fontSize: 12,
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                    color: isSelected ? activeFg : inactiveFg,
+                    fontSize: 12,
+                  ),
                 ),
               ),
             ],

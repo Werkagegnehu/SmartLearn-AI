@@ -1,12 +1,15 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:smartlearn_ai/features/teacher/data/teacher_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:smartlearn_ai/core/constants/app_colors.dart';
+import 'package:smartlearn_ai/core/localization/app_localizations.dart';
 import 'package:smartlearn_ai/core/widgets/app_logo.dart';
 import 'package:smartlearn_ai/core/widgets/animated_pressable.dart';
 import 'package:smartlearn_ai/core/storage/credential_manager.dart';
+import 'package:smartlearn_ai/features/auth/data/auth_repository.dart';
+import 'package:smartlearn_ai/features/auth/presentation/auth_modals.dart';
 import 'package:smartlearn_ai/features/auth/presentation/auth_provider.dart';
-import 'package:smartlearn_ai/features/main_scaffold.dart';
-import 'package:smartlearn_ai/features/teacher/presentation/teacher_dashboard_screen.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -24,6 +27,58 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
   final _institutionController = TextEditingController();
+  final _teacherUsernameController = TextEditingController();
+  final _teacherPhoneController = TextEditingController();
+  final _teacherTitleController = TextEditingController();
+  final _teacherBioController = TextEditingController();
+  final _teacherExperienceController = TextEditingController(text: '2');
+  final _otherSubjectController = TextEditingController();
+  PlatformFile? _selectedCvFile;
+  final List<PlatformFile> _selectedQualFiles = [];
+
+  static const List<({String value, String label})> _teacherDepartmentOptions = [
+    // Core Secondary & Preparatory Sciences
+    (value: 'Mathematics', label: 'Mathematics'),
+    (value: 'Physics', label: 'Physics'),
+    (value: 'Chemistry', label: 'Chemistry'),
+    (value: 'Biology', label: 'Biology'),
+    (value: 'General Science', label: 'General Science'),
+    // Languages
+    (value: 'English', label: 'English Language & Literature'),
+    (value: 'Amharic', label: 'Amharic Language & Literature'),
+    (value: 'Afaan Oromoo', label: 'Afaan Oromoo Language & Literature'),
+    (value: 'Tigrigna', label: 'Tigrigna Language & Literature'),
+    // Technology & Computing
+    (value: 'Information Technology / ICT', label: 'Information Technology / ICT'),
+    (value: 'Computer Science & AI', label: 'Computer Science & AI'),
+    (value: 'Software Engineering', label: 'Software Engineering'),
+    (value: 'Data Science & Analytics', label: 'Data Science & Analytics'),
+    // Social Sciences & Humanities
+    (value: 'Geography & Environmental Studies', label: 'Geography & Environmental Studies'),
+    (value: 'History & Civics', label: 'History & Heritage'),
+    (value: 'Citizenship / Civics & Ethical Studies', label: 'Citizenship / Civics & Ethical Studies'),
+    (value: 'Economics & Social Studies', label: 'Economics & Development Studies'),
+    (value: 'Sociology & Social Work', label: 'Sociology & Social Work'),
+    (value: 'Psychology & Special Needs', label: 'Psychology & Special Needs Education'),
+    // Business, Law & Education
+    (value: 'Accounting & Finance', label: 'Accounting & Finance'),
+    (value: 'Business Administration & Management', label: 'Business Administration & Management'),
+    (value: 'Law & Legal Studies', label: 'Law & Legal Studies'),
+    (value: 'Educational Planning & Management', label: 'Educational Planning & Management (EdPM)'),
+    // Engineering & Applied Sciences
+    (value: 'Civil Engineering', label: 'Civil & Environmental Engineering'),
+    (value: 'Electrical & Computer Engineering', label: 'Electrical & Computer Engineering'),
+    (value: 'Mechanical Engineering', label: 'Mechanical & Industrial Engineering'),
+    (value: 'Architecture & Urban Planning', label: 'Architecture & Urban Planning'),
+    (value: 'Technical Drawing', label: 'Technical Drawing'),
+    // Health & Agriculture
+    (value: 'Medicine & Health Sciences', label: 'Medicine & Health Sciences'),
+    (value: 'Nursing & Public Health', label: 'Nursing & Public Health'),
+    (value: 'Pharmacy', label: 'Pharmacy'),
+    (value: 'Agriculture & Food Science', label: 'Agriculture & Food Science'),
+    // Custom Fallback
+    (value: 'Other', label: 'Other (Specify below)'),
+  ];
 
   // Role: ONLY "student" or "teacher"
   String _selectedRole = 'student';
@@ -40,6 +95,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   bool _obscurePassword = true;
   bool _obscureConfirmPassword = true;
   bool _agreedToTerms = true;
+  bool _isSubmitting = false;
 
   @override
   void dispose() {
@@ -48,6 +104,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     _institutionController.dispose();
+    _teacherUsernameController.dispose();
+    _teacherPhoneController.dispose();
+    _teacherTitleController.dispose();
+    _teacherBioController.dispose();
+    _teacherExperienceController.dispose();
+    _otherSubjectController.dispose();
     super.dispose();
   }
 
@@ -68,18 +130,19 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     return Colors.green;
   }
 
-  String _getStrengthLabel(double strength) {
+  String _getStrengthLabel(BuildContext context, double strength) {
     if (strength <= 0.0) return '';
-    if (strength < 0.35) return 'Weak password';
-    if (strength < 0.7) return 'Good password';
-    return 'Strong password';
+    if (strength < 0.35) return context.tr('weak_password');
+    if (strength < 0.7) return context.tr('good_password');
+    return context.tr('strong_password');
   }
 
-  void _submitRegistration() async {
+  Future<void> _submitRegistration() async {
+    if (_isSubmitting) return;
     if (!_agreedToTerms) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Please accept the Terms of Service & Privacy Policy to continue.'),
+        SnackBar(
+          content: Text(context.tr('accept_terms_snack')),
           backgroundColor: Colors.orange,
         ),
       );
@@ -88,61 +151,138 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
     if (_formKey.currentState!.validate()) {
       FocusScope.of(context).unfocus();
-      final email = _emailController.text.trim();
+      final email = _emailController.text.trim().toLowerCase();
       final password = _passwordController.text;
+      final confirmPwd = _confirmPasswordController.text;
       final fullName = _nameController.text.trim();
       final institution = _institutionController.text.trim();
 
-      // Auto-save credentials for persistence
-      await CredentialManager.saveCredentials(
-        email: email,
-        password: password,
-        rememberMe: true,
-      );
+      setState(() => _isSubmitting = true);
+      try {
+        await ref.read(authRepositoryProvider).storage.saveRememberMe(true);
+        await CredentialManager.saveCredentials(
+          email: email,
+          rememberMe: true,
+        );
 
-      final isStudent = _selectedRole == 'student';
-      ref.read(authStateProvider.notifier).register(
-            email: email,
-            password: password,
-            fullName: fullName,
-            role: _selectedRole,
-            institution: institution.isNotEmpty ? institution : (isStudent ? 'Ethiopian Academic Institution' : 'Ministry of Education'),
-            educationLevel: isStudent ? _studentLevel : 'Higher Education',
-            gradeOrYear: isStudent ? _academicYear : 'Faculty',
-            department: isStudent ? _studentStream : _teacherSubject,
-            qualification: isStudent ? null : _teacherQualification,
+        final isStudent = _selectedRole == 'student';
+        final effectiveTeacherSubject =
+            _teacherSubject == 'Other' && _otherSubjectController.text.trim().isNotEmpty
+                ? _otherSubjectController.text.trim()
+                : _teacherSubject;
+        final outcome = await ref.read(authFlowRepositoryProvider).registerWithVerification(
+              email: email,
+              password: password,
+              passwordConfirm: confirmPwd,
+              fullName: fullName,
+              role: _selectedRole,
+              username: isStudent ? null : _teacherUsernameController.text.trim(),
+              phone: isStudent ? null : _teacherPhoneController.text.trim(),
+              bio: isStudent ? null : _teacherBioController.text.trim(),
+              institution: institution.isNotEmpty
+                  ? institution
+                  : (isStudent ? 'Ethiopian Academic Institution' : 'Ministry of Education'),
+              educationLevel: isStudent ? _studentLevel : 'Higher Education',
+              gradeOrYear: isStudent ? _academicYear : 'Faculty',
+              department: isStudent ? _studentStream : effectiveTeacherSubject,
+              qualification: isStudent ? null : _teacherQualification,
+              professionalTitle: isStudent ? null : _teacherTitleController.text.trim(),
+              teachingSubjects: isStudent ? null : [effectiveTeacherSubject],
+              experienceYears: isStudent
+                  ? null
+                  : (int.tryParse(_teacherExperienceController.text.trim()) ?? 0),
+            );
+
+        if (!mounted) return;
+        setState(() => _isSubmitting = false);
+
+        Future<void> uploadQueuedTeacherDocs() async {
+          if (isStudent) return;
+          final repo = ref.read(teacherRepositoryProvider);
+          try {
+            if (_selectedCvFile != null && _selectedCvFile!.path != null) {
+              await repo.uploadDocument(
+                filePath: _selectedCvFile!.path!,
+                filename: _selectedCvFile!.name,
+                docType: 'cv',
+              );
+            }
+            for (final qDoc in _selectedQualFiles) {
+              if (qDoc.path != null) {
+                await repo.uploadDocument(
+                  filePath: qDoc.path!,
+                  filename: qDoc.name,
+                  docType: 'qualification',
+                );
+              }
+            }
+          } catch (_) {
+            if (mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Account registered! You can upload or retry verification documents inside your Teacher Dashboard.'),
+                  backgroundColor: Colors.orange,
+                ),
+              );
+            }
+          }
+        }
+
+        if (outcome.verificationRequired) {
+          final verifiedUser = await showVerifyEmailSheet(
+            context,
+            ref,
+            email: outcome.email,
+            initialMessage: outcome.message,
           );
+          if (verifiedUser != null && mounted) {
+            await ref.read(authStateProvider.notifier).updateUser(verifiedUser);
+            await uploadQueuedTeacherDocs();
+            if (!mounted) return;
+            _navigateToRoleDashboard(verifiedUser.role);
+          }
+          return;
+        }
+
+        if (outcome.user != null) {
+          await ref.read(authStateProvider.notifier).updateUser(outcome.user!);
+          await uploadQueuedTeacherDocs();
+          if (!mounted) return;
+          _navigateToRoleDashboard(outcome.user!.role);
+        }
+      } catch (e) {
+        if (!mounted) return;
+        setState(() => _isSubmitting = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(e.toString().replaceFirst('Exception: ', '')),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
     }
   }
 
-  void _navigateToRoleDashboard(String role) {
-    Widget target = role.toLowerCase().trim() == 'teacher'
-        ? const TeacherDashboardScreen()
-        : const MainScaffold();
+  bool _hasNavigated = false;
 
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => target),
-      (route) => false,
-    );
+  void _navigateToRoleDashboard(String role) {
+    if (!mounted || _hasNavigated) return;
+    _hasNavigated = true;
+    navigateToRoleDashboard(context, role);
   }
 
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authStateProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final isLoading = authState.status == AuthStatus.loading;
+    final isLoading = _isSubmitting || authState.status == AuthStatus.loading;
     final passwordStrength = _calculatePasswordStrength(_passwordController.text);
 
     ref.listen<AuthState>(authStateProvider, (prev, next) {
-      if (next.status == AuthStatus.authenticated && next.user != null) {
+      if (ModalRoute.of(context)?.isCurrent != true) return;
+      if (next.status == AuthStatus.authenticated && next.user != null && !_isSubmitting) {
         _navigateToRoleDashboard(next.user!.role);
-      } else if (next.status == AuthStatus.unauthenticated && next.errorMessage != null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(next.errorMessage!),
-            backgroundColor: Colors.redAccent,
-          ),
-        );
       }
     });
 
@@ -179,7 +319,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Create Account',
+                              context.tr('create_account'),
                               style: TextStyle(
                                 fontSize: 24,
                                 fontWeight: FontWeight.w900,
@@ -187,7 +327,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                               ),
                             ),
                             Text(
-                              'Ethiopian Academic Curriculum & AI Learning',
+                              context.tr('register_subtitle'),
                               style: TextStyle(
                                 color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
                                 fontSize: 12,
@@ -242,7 +382,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
-                                    'Student',
+                                    context.tr('student'),
                                     style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 14,
@@ -289,7 +429,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                   ),
                                   const SizedBox(width: 8),
                                   Text(
-                                    'Teacher',
+                                    context.tr('teacher'),
                                     style: TextStyle(
                                       fontWeight: FontWeight.bold,
                                       fontSize: 14,
@@ -313,15 +453,19 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     controller: _nameController,
                     textCapitalization: TextCapitalization.words,
                     decoration: InputDecoration(
-                      labelText: _selectedRole == 'student' ? 'Student Full Name' : 'Teacher / Instructor Name',
+                      labelText: _selectedRole == 'student'
+                          ? context.tr('student_full_name')
+                          : context.tr('teacher_instructor_name'),
                       prefixIcon: const Icon(Icons.person_outline),
                       filled: true,
                       fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                     validator: (val) {
-                      if (val == null || val.trim().isEmpty) return 'Please enter your full name';
-                      if (val.trim().length < 2) return 'Name is too short';
+                      if (val == null || val.trim().isEmpty) {
+                        return context.tr('enter_full_name_error');
+                      }
+                      if (val.trim().length < 2) return context.tr('name_too_short_error');
                       return null;
                     },
                   ),
@@ -332,15 +476,19 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
                     decoration: InputDecoration(
-                      labelText: 'Email Address',
+                      labelText: context.tr('email_address'),
                       prefixIcon: const Icon(Icons.email_outlined),
                       filled: true,
                       fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                     validator: (val) {
-                      if (val == null || val.trim().isEmpty) return 'Please enter an email';
-                      if (!val.contains('@') || !val.contains('.')) return 'Enter a valid email address';
+                      final trimmed = (val ?? '').trim().toLowerCase();
+                      if (trimmed.isEmpty) return context.tr('enter_an_email_error');
+                      if (!RegExp(r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$')
+                          .hasMatch(trimmed)) {
+                        return context.tr('valid_institutional_email_error');
+                      }
                       return null;
                     },
                   ),
@@ -351,11 +499,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     controller: _institutionController,
                     decoration: InputDecoration(
                       labelText: _selectedRole == 'student'
-                          ? 'School or University Name'
-                          : 'Institution / Teaching Facility',
+                          ? context.tr('school_or_university_name')
+                          : context.tr('institution_facility'),
                       hintText: _selectedRole == 'student'
-                          ? 'e.g. Bole Secondary School or AAU'
-                          : 'e.g. Addis Ababa University or High School',
+                          ? context.tr('student_institution_hint')
+                          : context.tr('teacher_institution_hint'),
                       prefixIcon: const Icon(Icons.account_balance_outlined),
                       filled: true,
                       fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
@@ -368,20 +516,21 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   if (_selectedRole == 'student') ...[
                     // Student: Academic Level
                     DropdownButtonFormField<String>(
-                      value: _studentLevel,
+                      initialValue: _studentLevel,
+                      isExpanded: true,
                       decoration: InputDecoration(
-                        labelText: 'Ethiopian Academic Level',
+                        labelText: context.tr('ethiopian_academic_level'),
                         prefixIcon: const Icon(Icons.grade_outlined),
                         filled: true,
                         fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                       ),
-                      items: const [
-                        DropdownMenuItem(value: 'Grade 9', child: Text('Grade 9 (Secondary First Year)')),
-                        DropdownMenuItem(value: 'Grade 10', child: Text('Grade 10 (Secondary Second Year)')),
-                        DropdownMenuItem(value: 'Grade 11', child: Text('Grade 11 (Preparatory / Stream)')),
-                        DropdownMenuItem(value: 'Grade 12', child: Text('Grade 12 (National Exam Candidate)')),
-                        DropdownMenuItem(value: 'University', child: Text('University / College')),
+                      items: [
+                        DropdownMenuItem(value: 'Grade 9', child: Text(context.tr('grade_9_option'))),
+                        DropdownMenuItem(value: 'Grade 10', child: Text(context.tr('grade_10_option'))),
+                        DropdownMenuItem(value: 'Grade 11', child: Text(context.tr('grade_11_option'))),
+                        DropdownMenuItem(value: 'Grade 12', child: Text(context.tr('grade_12_option'))),
+                        DropdownMenuItem(value: 'University', child: Text(context.tr('university_option'))),
                       ],
                       onChanged: (val) {
                         if (val != null) {
@@ -402,33 +551,61 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
                     // Student: Stream / Department
                     DropdownButtonFormField<String>(
-                      value: _studentStream,
+                      initialValue: _studentStream,
+                      isExpanded: true,
                       decoration: InputDecoration(
                         labelText: _studentLevel == 'University'
-                            ? 'University Program / Department'
-                            : 'Academic Stream',
+                            ? context.tr('university_program_dept')
+                            : context.tr('academic_stream'),
                         prefixIcon: const Icon(Icons.category_outlined),
                         filled: true,
                         fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                       ),
                       items: (_studentLevel == 'Grade 9' || _studentLevel == 'Grade 10')
-                          ? const [
-                              DropdownMenuItem(value: 'General Curriculum', child: Text('General Curriculum (MoE)')),
+                          ? [
+                              DropdownMenuItem(
+                                value: 'General Curriculum',
+                                child: Text(context.tr('general_curriculum_moe')),
+                              ),
                             ]
                           : (_studentLevel == 'Grade 11' || _studentLevel == 'Grade 12')
-                              ? const [
-                                  DropdownMenuItem(value: 'Natural Science', child: Text('Natural Science Stream')),
-                                  DropdownMenuItem(value: 'Social Science', child: Text('Social Science Stream')),
+                              ? [
+                                  DropdownMenuItem(
+                                    value: 'Natural Science',
+                                    child: Text(context.tr('natural_science_stream')),
+                                  ),
+                                  DropdownMenuItem(
+                                    value: 'Social Science',
+                                    child: Text(context.tr('social_science_stream')),
+                                  ),
                                 ]
-                              : const [
-                                  DropdownMenuItem(value: 'Computer Science & Engineering', child: Text('Computer Science & IT')),
-                                  DropdownMenuItem(value: 'Software Engineering', child: Text('Software Engineering')),
-                                  DropdownMenuItem(value: 'Electrical Engineering', child: Text('Electrical & Computer Eng.')),
-                                  DropdownMenuItem(value: 'Medicine & Health Sciences', child: Text('Medicine & Health Sciences')),
-                                  DropdownMenuItem(value: 'Business & Economics', child: Text('Business & Economics')),
-                                  DropdownMenuItem(value: 'Law', child: Text('School of Law')),
-                                  DropdownMenuItem(value: 'Natural Sciences', child: Text('Natural Sciences (Math/Phys/Chem)')),
+                              : [
+                                  DropdownMenuItem(
+                                    value: 'Computer Science & Engineering',
+                                    child: Text('${context.trLabel('Computer Science')} & IT'),
+                                  ),
+                                  const DropdownMenuItem(
+                                    value: 'Software Engineering',
+                                    child: Text('Software Engineering'),
+                                  ),
+                                  const DropdownMenuItem(
+                                    value: 'Electrical Engineering',
+                                    child: Text('Electrical & Computer Eng.'),
+                                  ),
+                                  const DropdownMenuItem(
+                                    value: 'Medicine & Health Sciences',
+                                    child: Text('Medicine & Health Sciences'),
+                                  ),
+                                  const DropdownMenuItem(
+                                    value: 'Business & Economics',
+                                    child: Text('Business & Economics'),
+                                  ),
+                                  const DropdownMenuItem(value: 'Law', child: Text('School of Law')),
+                                  DropdownMenuItem(
+                                    value: 'Natural Sciences',
+                                    child: Text(context.trLabel('Natural Science')),
+                                  ),
                                 ],
                       onChanged: (val) {
                         if (val != null) setState(() => _studentStream = val);
@@ -438,20 +615,21 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
                     // Student: Academic Year
                     DropdownButtonFormField<String>(
-                      value: _academicYear,
+                      initialValue: _academicYear,
+                      isExpanded: true,
                       decoration: InputDecoration(
-                        labelText: 'Academic Year / Cohort',
+                        labelText: context.tr('academic_year_cohort'),
                         prefixIcon: const Icon(Icons.calendar_today_outlined),
                         filled: true,
                         fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                       ),
-                      items: const [
-                        DropdownMenuItem(value: '2025/2026', child: Text('2025/2026 Academic Year')),
-                        DropdownMenuItem(value: 'Freshman (Year 1)', child: Text('Freshman (Year 1)')),
-                        DropdownMenuItem(value: 'Sophomore (Year 2)', child: Text('Sophomore (Year 2)')),
-                        DropdownMenuItem(value: 'Junior (Year 3)', child: Text('Junior (Year 3)')),
-                        DropdownMenuItem(value: 'Senior (Year 4+)', child: Text('Senior (Year 4+)')),
+                      items: [
+                        DropdownMenuItem(value: '2025/2026', child: Text(context.tr('year_2025_2026'))),
+                        DropdownMenuItem(value: 'Freshman (Year 1)', child: Text(context.tr('freshman_year_1'))),
+                        DropdownMenuItem(value: 'Sophomore (Year 2)', child: Text(context.tr('sophomore_year_2'))),
+                        DropdownMenuItem(value: 'Junior (Year 3)', child: Text(context.tr('junior_year_3'))),
+                        DropdownMenuItem(value: 'Senior (Year 4+)', child: Text(context.tr('senior_year_4_plus'))),
                       ],
                       onChanged: (val) {
                         if (val != null) setState(() => _academicYear = val);
@@ -460,35 +638,63 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   ] else ...[
                     // Teacher: Subject Specialization
                     DropdownButtonFormField<String>(
-                      value: _teacherSubject,
+                      initialValue: _teacherSubject,
+                      isExpanded: true,
                       decoration: InputDecoration(
-                        labelText: 'Department / Subject Specialization',
+                        labelText: context.tr('dept_subject_specialization'),
                         prefixIcon: const Icon(Icons.menu_book_outlined),
                         filled: true,
                         fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                       ),
-                      items: const [
-                        DropdownMenuItem(value: 'Mathematics', child: Text('Mathematics')),
-                        DropdownMenuItem(value: 'Physics', child: Text('Physics')),
-                        DropdownMenuItem(value: 'Chemistry', child: Text('Chemistry')),
-                        DropdownMenuItem(value: 'Biology', child: Text('Biology')),
-                        DropdownMenuItem(value: 'English', child: Text('English Language & Lit.')),
-                        DropdownMenuItem(value: 'Computer Science & AI', child: Text('Computer Science & AI')),
-                        DropdownMenuItem(value: 'Economics & Social Studies', child: Text('Economics & Social Studies')),
-                        DropdownMenuItem(value: 'History & Civics', child: Text('History & Civics')),
-                      ],
+                      items: _teacherDepartmentOptions
+                          .map(
+                            (opt) => DropdownMenuItem<String>(
+                              value: opt.value,
+                              child: Text(
+                                context.trLabel(opt.label),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
                       onChanged: (val) {
                         if (val != null) setState(() => _teacherSubject = val);
                       },
                     ),
+                    if (_teacherSubject == 'Other') ...[
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _otherSubjectController,
+                        maxLength: 120,
+                        textCapitalization: TextCapitalization.words,
+                        decoration: InputDecoration(
+                          labelText: 'Specify Department / Subject *',
+                          hintText: 'Type your department or subject (e.g. Statistics, Pharmacy)',
+                          prefixIcon: const Icon(Icons.edit_note_rounded),
+                          counterText: '',
+                          filled: true,
+                          fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                        ),
+                        validator: (val) {
+                          if (_selectedRole == 'teacher' &&
+                              _teacherSubject == 'Other' &&
+                              (val == null || val.trim().isEmpty)) {
+                            return 'Please type your department or subject specialization';
+                          }
+                          return null;
+                        },
+                      ),
+                    ],
                     const SizedBox(height: 14),
 
                     // Teacher: Qualification
                     DropdownButtonFormField<String>(
-                      value: _teacherQualification,
+                      initialValue: _teacherQualification,
+                      isExpanded: true,
                       decoration: InputDecoration(
-                        labelText: 'Highest Qualification',
+                        labelText: context.tr('highest_qualification'),
                         prefixIcon: const Icon(Icons.workspace_premium_outlined),
                         filled: true,
                         fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
@@ -505,6 +711,150 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         if (val != null) setState(() => _teacherQualification = val);
                       },
                     ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _teacherUsernameController,
+                      decoration: InputDecoration(
+                        labelText: 'Unique Username (e.g. prof_abebe)',
+                        prefixIcon: const Icon(Icons.alternate_email_rounded),
+                        filled: true,
+                        fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      validator: (val) {
+                        final v = (val ?? '').trim().replaceFirst('@', '').toLowerCase();
+                        if (v.isEmpty) return null;
+                        if (!RegExp(r'^[a-z0-9._]{3,30}$').hasMatch(v)) {
+                          return 'Use 3-30 lowercase letters, digits, dots, or underscores';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: TextFormField(
+                            controller: _teacherTitleController,
+                            decoration: InputDecoration(
+                              labelText: 'Professional Title',
+                              hintText: 'Senior Lecturer',
+                              prefixIcon: const Icon(Icons.badge_outlined),
+                              filled: true,
+                              fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextFormField(
+                            controller: _teacherExperienceController,
+                            keyboardType: TextInputType.number,
+                            decoration: InputDecoration(
+                              labelText: 'Exp (yrs)',
+                              filled: true,
+                              fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _teacherPhoneController,
+                      keyboardType: TextInputType.phone,
+                      decoration: InputDecoration(
+                        labelText: 'Phone Number (optional, private)',
+                        prefixIcon: const Icon(Icons.phone_outlined),
+                        filled: true,
+                        fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _teacherBioController,
+                      maxLines: 3,
+                      decoration: InputDecoration(
+                        labelText: 'Professional Biography & Teaching Background',
+                        prefixIcon: const Icon(Icons.description_outlined),
+                        filled: true,
+                        fillColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF1E293B) : Colors.blue.shade50,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: isDark ? Colors.white12 : Colors.blue.shade200,
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text(
+                            'Private Verification Documents (Admin Review Only)',
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'Upload your CV and optional qualification certificates (PDF/DOCX/JPG/PNG, max 10 MB). Stored securely and never visible to students.',
+                            style: TextStyle(fontSize: 11.5),
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  final picked = await FilePicker.platform.pickFiles(
+                                    type: FileType.custom,
+                                    allowedExtensions: ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'webp'],
+                                  );
+                                  if (picked != null && picked.files.isNotEmpty) {
+                                    setState(() => _selectedCvFile = picked.files.first);
+                                  }
+                                },
+                                icon: const Icon(Icons.upload_file_rounded, size: 18),
+                                label: Text(
+                                  _selectedCvFile == null
+                                      ? 'Upload CV'
+                                      : 'CV: ${_selectedCvFile!.name}',
+                                ),
+                              ),
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  final picked = await FilePicker.platform.pickFiles(
+                                    allowMultiple: true,
+                                    type: FileType.custom,
+                                    allowedExtensions: ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'webp'],
+                                  );
+                                  if (picked != null && picked.files.isNotEmpty) {
+                                    setState(() {
+                                      _selectedQualFiles.addAll(picked.files);
+                                    });
+                                  }
+                                },
+                                icon: const Icon(Icons.workspace_premium_outlined, size: 18),
+                                label: Text(
+                                  _selectedQualFiles.isEmpty
+                                      ? 'Qualification Docs (Optional)'
+                                      : '${_selectedQualFiles.length} Qual Doc(s)',
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
                   ],
                   const SizedBox(height: 14),
 
@@ -514,7 +864,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     obscureText: _obscurePassword,
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
-                      labelText: 'Password',
+                      labelText: context.tr('password'),
                       prefixIcon: const Icon(Icons.lock_outline),
                       suffixIcon: IconButton(
                         icon: Icon(_obscurePassword ? Icons.visibility_off : Icons.visibility),
@@ -525,8 +875,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                     validator: (val) {
-                      if (val == null || val.isEmpty) return 'Please create a password';
-                      if (val.length < 8) return 'Password must be at least 8 characters';
+                      if (val == null || val.isEmpty) return context.tr('create_password_error');
+                      if (val.length < 8) return context.tr('password_min8_error');
                       return null;
                     },
                   ),
@@ -551,7 +901,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         ),
                         const SizedBox(width: 10),
                         Text(
-                          _getStrengthLabel(passwordStrength),
+                          _getStrengthLabel(context, passwordStrength),
                           style: TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
@@ -568,7 +918,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     controller: _confirmPasswordController,
                     obscureText: _obscureConfirmPassword,
                     decoration: InputDecoration(
-                      labelText: 'Confirm Password',
+                      labelText: context.tr('confirm_password'),
                       prefixIcon: const Icon(Icons.lock_reset),
                       suffixIcon: IconButton(
                         icon: Icon(_obscureConfirmPassword ? Icons.visibility_off : Icons.visibility),
@@ -579,7 +929,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
                     ),
                     validator: (val) {
-                      if (val != _passwordController.text) return 'Passwords do not match';
+                      if (val != _passwordController.text) return context.tr('passwords_no_match');
                       return null;
                     },
                   ),
@@ -602,7 +952,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'I agree to the Terms of Service & Privacy Policy',
+                          context.tr('agree_terms'),
                           style: TextStyle(
                             fontSize: 12,
                             color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
@@ -641,8 +991,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                               )
                             : Text(
                                 _selectedRole == 'student'
-                                    ? 'Complete Student Registration'
-                                    : 'Complete Teacher Registration',
+                                    ? context.tr('complete_student_reg')
+                                    : context.tr('complete_teacher_reg'),
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 15,
@@ -659,18 +1009,22 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        'Already have an account? ',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                      Flexible(
+                        child: Text(
+                          context.tr('already_have_account'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                          ),
                         ),
                       ),
                       GestureDetector(
                         onTap: () => Navigator.pop(context),
-                        child: const Text(
-                          'Sign In',
-                          style: TextStyle(
+                        child: Text(
+                          context.tr('sign_in'),
+                          style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
                             color: AppColors.primary,

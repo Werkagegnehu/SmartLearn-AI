@@ -64,9 +64,10 @@ def init_db(db: Session) -> None:
                 db.commit()
                 logger.info(f"Seeded user: {u['email']}")
             else:
-                # Ensure password123 is valid for testing
-                existing.hashed_password = get_password_hash(u["password"])
-                existing.is_active = True
-                db.commit()
+                # Preserve existing user passwords across restarts; ensure seeded system accounts remain active/verified
+                if u["email"] in ("student@smartlearn.ai", "teacher@smartlearn.ai", "admin@smartlearn.ai"):
+                    existing.is_active = True
+                    existing.is_verified = True
+                    db.commit()
     except Exception as e:
         logger.warning(f"init_db seeding notice: {e}")

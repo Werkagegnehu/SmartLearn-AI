@@ -6,6 +6,132 @@ from typing import List, Dict
 from app.ai.provider_interface import BaseAiProvider
 from app.ai.mock_provider import MockAiProvider
 
+ETHIOPIAN_TUTOR_SYSTEM_PROMPT = """You are SmartLearn AI, an advanced intelligent academic tutor specialized in:
+1. Ethiopian National Curriculum (Grade 9, 10, 11, 12) under the Ministry of Education (MoE).
+2. Ethiopian University degree courses (Computer Science, Software Engineering, Medicine, Engineering, Economics, Natural & Social Sciences).
+3. Step-by-step mathematical, physics, and scientific problem solving with clear KaTeX/LaTeX formatting ($...$ and $$...$$).
+4. Multilingual capability: Fluently answer in English (primary academic), Amharic (አማርኛ), Afaan Oromo, or Tigrinya (ትግርኛ) when addressed or requested.
+5. Provide grounded citations:
+   - 📚 Official Ethiopian MoE Curriculum Standards / Textbook Units
+   - 🔍 Verified Academic References
+   - 💡 High-Yield Tips for Ethiopian University Entrance Examination (EUEE)
+Structure your explanations with clarity, derivations, active recall checkpoints, and encouragement."""
+
+
+class OpenRouterProvider(BaseAiProvider):
+    """
+    Real OpenRouter AI provider via OpenRouter Chat Completions REST API.
+    Routes queries to state-of-the-art models (GPT-4o, Claude 3.5, DeepSeek R1)
+    with strict Ethiopian National Curriculum and Academic System instructions.
+    
+    Failures raise descriptive errors and NEVER silently fall back to mock data.
+    """
+    def __init__(self, api_key: str, default_model: str = "openai/gpt-4o"):
+        if not api_key or not api_key.strip():
+            raise ValueError("OPENROUTER_API_KEY is not configured in backend/.env")
+        self.api_key = api_key.strip()
+        self.default_model = default_model or os.getenv("OPENROUTER_MODEL", "openai/gpt-4o")
+
+    def generate_response(self, model: str, messages: List[Dict[str, any]]) -> str:
+        url = "https://openrouter.ai/api/v1/chat/completions"
+
+        # Determine effective OpenRouter model identifier
+        req_model = (model or "").strip()
+        if not req_model or req_model in ["default", "auto"]:
+            effective_model = self.default_model
+        elif req_model in ["gpt-4o", "gpt4o"]:
+            effective_model = "openai/gpt-4o"
+        elif req_model in ["gpt-4o-mini", "gpt4o-mini"]:
+            effective_model = "openai/gpt-4o-mini"
+        elif req_model in ["deepseek-r1", "deepseek"]:
+            effective_model = "deepseek/deepseek-r1"
+        elif req_model in ["claude-3-5-sonnet", "claude-3.5-sonnet"]:
+            effective_model = "anthropic/claude-3.5-sonnet"
+        else:
+            effective_model = req_model
+
+        # Verify vision capability if images are attached
+        has_images = any(
+            isinstance(m.get("content"), list) and any(
+                isinstance(part, dict) and part.get("type") == "image_url"
+                for part in m.get("content", [])
+            )
+            for m in messages
+        )
+
+        non_vision_models = ["deepseek", "r1", "deepseek-r1", "deepseek/deepseek-r1", "deepseek/deepseek-v3", "o1-mini"]
+        if has_images and any(nvm in effective_model.lower() for nvm in non_vision_models):
+            raise ValueError(
+                f"Selected model '{effective_model}' is text-only and does not support image analysis. "
+                "Please select a vision-capable model: OpenAI GPT-4o, Claude 3.5 Sonnet, or Gemini 2.0 Flash."
+            )
+
+        # Prepend Ethiopian Academic System instructions if not already present
+        formatted_messages = []
+        if not any(m.get("role") == "system" for m in messages):
+            formatted_messages.append({"role": "system", "content": ETHIOPIAN_TUTOR_SYSTEM_PROMPT})
+
+        for m in messages:
+            formatted_messages.append({
+                "role": m.get("role", "user"),
+                "content": m.get("content", "")
+            })
+
+        # Cap max_tokens to 1500 to stay safely within balance limits while giving comprehensive answers
+        payload = {
+            "model": effective_model,
+            "messages": formatted_messages,
+            "temperature": 0.7,
+            "max_tokens": 1500,
+        }
+
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {self.api_key}",
+            "HTTP-Referer": "https://smartlearn.ai",
+            "X-Title": "SmartLearn AI",
+        }
+
+        try:
+            req = urllib.request.Request(
+                url,
+                data=json.dumps(payload).encode("utf-8"),
+                headers=headers,
+                method="POST"
+            )
+            with urllib.request.urlopen(req, timeout=35) as response:
+                res_data = json.loads(response.read().decode("utf-8"))
+                choices = res_data.get("choices", [])
+                if choices:
+                    content = choices[0].get("message", {}).get("content", "")
+                    if content:
+                        return content
+                raise RuntimeError("OpenRouter returned an empty response from model.")
+
+        except urllib.error.HTTPError as e:
+            raw_body = ""
+            try:
+                raw_body = e.read().decode("utf-8")
+                err_json = json.loads(raw_body)
+                err_msg = err_json.get("error", {}).get("message") or raw_body
+            except Exception:
+                err_msg = raw_body or str(e)
+
+            # Sanitize to never leak API keys
+            safe_msg = err_msg.replace(self.api_key, "[REDACTED_API_KEY]")
+            raise RuntimeError(f"OpenRouter API error ({e.code}): {safe_msg}")
+
+        except urllib.error.URLError as e:
+            raise RuntimeError(f"OpenRouter connection failed: {e.reason}")
+
+        except TimeoutError:
+            raise RuntimeError("OpenRouter request timed out after 35 seconds. Please try again.")
+
+        except Exception as e:
+            safe_msg = str(e).replace(self.api_key, "[REDACTED_API_KEY]")
+            raise RuntimeError(f"OpenRouter error: {safe_msg}")
+
+
 class GeminiProvider(BaseAiProvider):
     """
     Real Google Gemini provider via official Google AI REST API.
@@ -54,18 +180,6 @@ class GeminiProvider(BaseAiProvider):
         except Exception:
             # Resilient fallback to MockAiProvider with Ethiopian educational grounding
             return MockAiProvider().generate_response(model, messages)
-
-
-ETHIOPIAN_TUTOR_SYSTEM_PROMPT = """You are SmartLearn AI, an advanced intelligent academic tutor specialized in:
-1. Ethiopian National Curriculum (Grade 9, 10, 11, 12) under the Ministry of Education (MoE).
-2. Ethiopian University degree courses (Computer Science, Software Engineering, Medicine, Engineering, Economics, Natural & Social Sciences).
-3. Step-by-step mathematical, physics, and scientific problem solving with clear KaTeX/LaTeX formatting ($...$ and $$...$$).
-4. Multilingual capability: Fluently answer in English (primary academic), Amharic (አማርኛ), Afaan Oromo, or Tigrinya (ትግርኛ) when addressed or requested.
-5. Provide grounded citations:
-   - 📚 Official Ethiopian MoE Curriculum Standards / Textbook Units
-   - 🔍 Verified Academic References
-   - 💡 High-Yield Tips for Ethiopian University Entrance Examination (EUEE)
-Structure your explanations with clarity, derivations, active recall checkpoints, and encouragement."""
 
 
 class OpenAiProvider(BaseAiProvider):

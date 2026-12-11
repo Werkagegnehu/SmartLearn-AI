@@ -1,806 +1,1122 @@
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import 'package:smartlearn_ai/core/constants/app_colors.dart';
+import 'package:smartlearn_ai/core/network/api_client.dart';
+import 'package:smartlearn_ai/core/theme/app_palette.dart';
+import 'package:smartlearn_ai/core/widgets/user_avatar.dart';
 import 'package:smartlearn_ai/features/auth/presentation/auth_provider.dart';
-import 'package:smartlearn_ai/features/auth/presentation/welcome_screen.dart';
+import 'package:smartlearn_ai/features/calls/data/call_repository.dart';
+import 'package:smartlearn_ai/features/calls/presentation/incoming_call_screen.dart';
+import 'package:smartlearn_ai/features/calls/presentation/video_call_screen.dart';
+import 'package:smartlearn_ai/features/groups/presentation/study_groups_screen.dart';
+import 'package:smartlearn_ai/features/messages/data/messaging_repository.dart';
+import 'package:smartlearn_ai/features/messages/presentation/chat_screen.dart';
+import 'package:smartlearn_ai/features/messages/presentation/messages_screen.dart';
+import 'package:smartlearn_ai/features/messages/presentation/messaging_provider.dart';
+import 'package:smartlearn_ai/features/messages/presentation/notifications_privacy_sheets.dart';
+import 'package:smartlearn_ai/features/profile/profile_screen.dart';
+import 'package:smartlearn_ai/features/quizzes/presentation/quizzes_hub_screen.dart';
+import 'package:smartlearn_ai/features/teacher/data/teacher_repository.dart';
+import 'package:smartlearn_ai/features/teacher/presentation/teacher_public_profile_screen.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class TeacherDashboardScreen extends ConsumerStatefulWidget {
   const TeacherDashboardScreen({super.key});
 
   @override
-  ConsumerState<TeacherDashboardScreen> createState() => _TeacherDashboardScreenState();
+  ConsumerState<TeacherDashboardScreen> createState() =>
+      _TeacherDashboardScreenState();
 }
 
-class _TeacherDashboardScreenState extends ConsumerState<TeacherDashboardScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-
-  final List<Map<String, dynamic>> _myCourses = [
-    {
-      'id': 1,
-      'title': 'Grade 12 Physics: Electromagnetism & Modern Physics',
-      'level': 'Grade 12 Natural Science',
-      'students': 240,
-      'lessons': 18,
-      'rating': 4.9,
-    },
-    {
-      'id': 2,
-      'title': 'Computer Science: Data Structures & Algorithms',
-      'level': 'University Year 2',
-      'students': 185,
-      'lessons': 26,
-      'rating': 4.8,
-    },
-    {
-      'id': 3,
-      'title': 'Grade 11 Mathematics: Calculus & Analytical Geometry',
-      'level': 'Grade 11 Natural Science',
-      'students': 310,
-      'lessons': 22,
-      'rating': 4.95,
-    },
-  ];
-
-  final List<Map<String, dynamic>> _studentSubmissions = [
-    {
-      'studentName': 'Abebe Bikila',
-      'assignment': 'Quiz 3: Faraday’s Law of Induction',
-      'course': 'Grade 12 Physics',
-      'submittedAt': '2 hours ago',
-      'score': '18/20 (90%)',
-      'status': 'Graded',
-    },
-    {
-      'studentName': 'Selamawit Kebede',
-      'assignment': 'Midterm Exam: Binary Trees & Graphs',
-      'course': 'Computer Science',
-      'submittedAt': 'Yesterday',
-      'score': 'Pending',
-      'status': 'Needs Review',
-    },
-    {
-      'studentName': 'Dawit Haile',
-      'assignment': 'Problem Set 4: Differential Equations',
-      'course': 'Grade 11 Mathematics',
-      'submittedAt': '3 days ago',
-      'score': '95/100',
-      'status': 'Graded',
-    },
-  ];
-
-  final List<Map<String, dynamic>> _announcements = [
-    {
-      'title': 'Mid-Semester Exam Schedule Finalized',
-      'date': 'Nov 14, 2026',
-      'course': 'All Courses',
-      'content': 'Please ensure review sets are completed before Friday.',
-    },
-    {
-      'title': 'Live AI Problem-Solving Session Tomorrow at 4 PM',
-      'date': 'Nov 13, 2026',
-      'course': 'Grade 12 Physics',
-      'content': 'Interactive step-by-step calculations with SmartLearn AI Solver.',
-    },
-  ];
+class _TeacherDashboardScreenState extends ConsumerState<TeacherDashboardScreen> {
+  int _navIndex = 0;
+  int _quizInitialTab = 0;
+  TeacherDashboardData? _dashboard;
+  TeacherPrivateProfileModel? _profile;
+  bool _loading = true;
+  String? _error;
+  final Set<int> _shownIncomingCallIds = {};
+  bool _checkedInitialCalls = false;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _load();
   }
 
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
+  void _presentIncomingCall(CallSessionModel session) {
+    if (!mounted || session.id <= 0) return;
+    final myId = ref.read(authStateProvider).user?.id;
+    if (session.initiatedById == myId || session.status != 'ringing') return;
+    if (!_shownIncomingCallIds.add(session.id)) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => IncomingCallScreen(session: session)),
+    );
   }
 
-  void _showCreateCourseModal() {
-    final titleCtrl = TextEditingController();
-    final descCtrl = TextEditingController();
-    String level = 'Grade 12';
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  Future<void> _syncInitialIncomingCalls() async {
+    if (_checkedInitialCalls) return;
+    _checkedInitialCalls = true;
+    final auth = ref.read(authStateProvider);
+    if (auth.status != AuthStatus.authenticated || auth.user == null) return;
+    try {
+      final calls = await ref.read(callRepositoryProvider).listActiveCalls();
+      for (final c in calls) {
+        if (c.status == 'ringing' && c.initiatedById != auth.user!.id) {
+          _presentIncomingCall(c);
+          break;
+        }
+      }
+    } catch (_) {}
+  }
 
-    showModalBottomSheet(
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final repo = ref.read(teacherRepositoryProvider);
+      final results = await Future.wait([
+        repo.getDashboard(),
+        repo.getMyProfile(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _dashboard = results[0] as TeacherDashboardData;
+        _profile = results[1] as TeacherPrivateProfileModel;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString().replaceFirst('Exception: ', '');
+        _loading = false;
+      });
+    }
+  }
+
+  void _snack(String msg, {bool error = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(msg),
+        backgroundColor: error ? Colors.redAccent : Colors.green,
+      ),
+    );
+  }
+
+  Future<void> _uploadVerificationDoc(String docType) async {
+    final picked = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'webp'],
+    );
+    if (picked == null || picked.files.isEmpty || picked.files.first.path == null) {
+      return;
+    }
+    final file = picked.files.first;
+    try {
+      await ref.read(teacherRepositoryProvider).uploadDocument(
+            filePath: file.path!,
+            filename: file.name,
+            docType: docType,
+          );
+      _snack('Uploaded ${file.name} securely.');
+      _load();
+    } catch (e) {
+      _snack(e.toString().replaceFirst('Exception: ', ''), error: true);
+    }
+  }
+
+  Future<void> _openDocument(TeacherDocumentModel doc) async {
+    try {
+      final path = await ref
+          .read(teacherRepositoryProvider)
+          .downloadProtectedDocument(doc.downloadUrl, doc.originalFilename);
+      if (!mounted) return;
+      final file = File(path);
+      if (await file.exists()) {
+        await launchUrl(Uri.file(path), mode: LaunchMode.externalApplication);
+      }
+    } catch (e) {
+      _snack(e.toString().replaceFirst('Exception: ', ''), error: true);
+    }
+  }
+
+  Future<void> _resubmitVerificationDialog() async {
+    final noteCtrl = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Resubmit Verification Application'),
+        content: TextField(
+          controller: noteCtrl,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            labelText: 'Note for Admin Reviewer',
+            hintText: 'Describe the updated CV/qualifications or changes made...',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              try {
+                await ref
+                    .read(teacherRepositoryProvider)
+                    .resubmitVerification(note: noteCtrl.text);
+                if (!ctx.mounted) return;
+                Navigator.pop(ctx);
+                _snack('Verification application resubmitted for review.');
+                _load();
+              } catch (e) {
+                _snack(e.toString().replaceFirst('Exception: ', ''), error: true);
+              }
+            },
+            child: const Text('Resubmit'),
+          ),
+        ],
+      ),
+    );
+    noteCtrl.dispose();
+  }
+
+  Future<void> _editProfileDialog() async {
+    final prof = _profile;
+    if (prof == null) return;
+    final nameCtrl = TextEditingController(text: prof.fullName);
+    final usernameCtrl = TextEditingController(text: prof.username ?? '');
+    final titleCtrl = TextEditingController(text: prof.professionalTitle ?? '');
+    final bioCtrl = TextEditingController(text: prof.bio ?? '');
+    final instCtrl = TextEditingController(text: prof.institution ?? '');
+    final deptCtrl = TextEditingController(text: prof.department ?? '');
+    final subjectsCtrl = TextEditingController(text: prof.teachingSubjects.join(', '));
+    final qualCtrl = TextEditingController(text: prof.qualifications ?? '');
+    final langsCtrl = TextEditingController(text: prof.languages.join(', '));
+    final phoneCtrl = TextEditingController(text: prof.phone ?? '');
+    final expCtrl = TextEditingController(text: '${prof.experienceYears}');
+    bool publicEnabled = prof.isPublicProfileEnabled;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          title: const Text('Edit Professional Teacher Profile'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Full Name')),
+                  TextField(controller: usernameCtrl, decoration: const InputDecoration(labelText: 'Unique Username (@handle)')),
+                  TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Professional Title')),
+                  TextField(controller: instCtrl, decoration: const InputDecoration(labelText: 'Institution')),
+                  TextField(controller: deptCtrl, decoration: const InputDecoration(labelText: 'Department')),
+                  TextField(controller: subjectsCtrl, decoration: const InputDecoration(labelText: 'Teaching Subjects (comma separated)')),
+                  TextField(controller: qualCtrl, decoration: const InputDecoration(labelText: 'Qualifications')),
+                  TextField(controller: expCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Experience (Years)')),
+                  TextField(controller: langsCtrl, decoration: const InputDecoration(labelText: 'Languages (comma separated)')),
+                  TextField(controller: phoneCtrl, decoration: const InputDecoration(labelText: 'Phone (Private)')),
+                  TextField(controller: bioCtrl, maxLines: 3, decoration: const InputDecoration(labelText: 'Bio')),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Show student-facing public profile'),
+                    value: publicEnabled,
+                    onChanged: (v) => setS(() => publicEnabled = v),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                try {
+                  final subjects = subjectsCtrl.text
+                      .split(',')
+                      .map((s) => s.trim())
+                      .where((s) => s.isNotEmpty)
+                      .toList();
+                  final langs = langsCtrl.text
+                      .split(',')
+                      .map((s) => s.trim())
+                      .where((s) => s.isNotEmpty)
+                      .toList();
+                  await ref.read(teacherRepositoryProvider).updateMyProfile(
+                        fullName: nameCtrl.text,
+                        username: usernameCtrl.text,
+                        professionalTitle: titleCtrl.text,
+                        bio: bioCtrl.text,
+                        institution: instCtrl.text,
+                        department: deptCtrl.text,
+                        teachingSubjects: subjects,
+                        qualifications: qualCtrl.text,
+                        experienceYears: int.tryParse(expCtrl.text.trim()) ?? 0,
+                        languages: langs,
+                        phone: phoneCtrl.text,
+                        isPublicProfileEnabled: publicEnabled,
+                      );
+                  if (!ctx.mounted) return;
+                  Navigator.pop(ctx);
+                  _snack('Teacher profile updated.');
+                  _load();
+                } catch (e) {
+                  _snack(e.toString().replaceFirst('Exception: ', ''), error: true);
+                }
+              },
+              child: const Text('Save'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    nameCtrl.dispose();
+    usernameCtrl.dispose();
+    titleCtrl.dispose();
+    bioCtrl.dispose();
+    instCtrl.dispose();
+    deptCtrl.dispose();
+    subjectsCtrl.dispose();
+    qualCtrl.dispose();
+    langsCtrl.dispose();
+    phoneCtrl.dispose();
+    expCtrl.dispose();
+  }
+
+  Future<void> _requestCourseAssignmentDialog() async {
+    List<Map<String, dynamic>> catalog = [];
+    try {
+      catalog = await ref.read(teacherRepositoryProvider).listCoursesCatalog();
+    } catch (e) {
+      _snack(e.toString().replaceFirst('Exception: ', ''), error: true);
+      return;
+    }
+    if (!mounted) return;
+    if (catalog.isEmpty) {
+      _snack('No courses are currently available in the platform catalog.', error: true);
+      return;
+    }
+
+    int selectedCourseId = (catalog.first['id'] as num).toInt();
+    final reasonCtrl = TextEditingController();
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          title: const Text('Request Course Assignment'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'Only Platform Administrators can create or assign courses. Submit an assignment request below:',
+                style: TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<int>(
+                initialValue: selectedCourseId,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Course'),
+                items: catalog
+                    .map((c) => DropdownMenuItem<int>(
+                          value: (c['id'] as num).toInt(),
+                          child: Text('${c['title']} (${c['level']})'),
+                        ))
+                    .toList(),
+                onChanged: (v) {
+                  if (v != null) setS(() => selectedCourseId = v);
+                },
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: reasonCtrl,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Reason / Qualifications for this course',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () async {
+                if (reasonCtrl.text.trim().length < 3) return;
+                try {
+                  await ref
+                      .read(teacherRepositoryProvider)
+                      .requestCourseAssignment(selectedCourseId, reason: reasonCtrl.text);
+                  if (!ctx.mounted) return;
+                  Navigator.pop(ctx);
+                  _snack('Assignment request sent to Admin.');
+                  _load();
+                } catch (e) {
+                  _snack(e.toString().replaceFirst('Exception: ', ''), error: true);
+                }
+              },
+              child: const Text('Submit Request'),
+            ),
+          ],
+        ),
+      ),
+    );
+    reasonCtrl.dispose();
+  }
+
+  Future<void> _reportCourseIssueDialog(TeacherAssignedCourseModel course) async {
+    final reasonCtrl = TextEditingController();
+    final detailsCtrl = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Report Content Issue: ${course.title}'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: reasonCtrl,
+              decoration: const InputDecoration(labelText: 'Issue Summary'),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: detailsCtrl,
+              maxLines: 3,
+              decoration: const InputDecoration(labelText: 'Details for Admin'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          ElevatedButton(
+            onPressed: () async {
+              if (reasonCtrl.text.trim().length < 3) return;
+              try {
+                await ref.read(teacherRepositoryProvider).reportContentIssue(
+                      courseId: course.id,
+                      reason: reasonCtrl.text,
+                      details: detailsCtrl.text,
+                    );
+                if (!ctx.mounted) return;
+                Navigator.pop(ctx);
+                _snack('Content issue reported to Administrators.');
+              } catch (e) {
+                _snack(e.toString().replaceFirst('Exception: ', ''), error: true);
+              }
+            },
+            child: const Text('Send Report'),
+          ),
+        ],
+      ),
+    );
+    reasonCtrl.dispose();
+    detailsCtrl.dispose();
+  }
+
+  Future<void> _showCourseStudentsSheet(TeacherAssignedCourseModel course) async {
+    List<Map<String, dynamic>> students = [];
+    try {
+      students = await ref.read(teacherRepositoryProvider).getCourseStudents(course.id);
+    } catch (e) {
+      _snack(e.toString().replaceFirst('Exception: ', ''), error: true);
+      return;
+    }
+    if (!mounted) return;
+
+    await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (modalCtx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Padding(
-          padding: EdgeInsets.only(
-            left: 20,
-            right: 20,
-            top: 20,
-            bottom: MediaQuery.of(modalCtx).viewInsets.bottom + 20,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Create New Course',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.close),
-                      onPressed: () => Navigator.pop(modalCtx),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: titleCtrl,
-                  decoration: InputDecoration(
-                    labelText: 'Course Title',
-                    hintText: 'e.g. Grade 12 Advanced Chemistry',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: descCtrl,
-                  maxLines: 3,
-                  decoration: InputDecoration(
-                    labelText: 'Course Description & Syllabus Summary',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  value: level,
-                  decoration: InputDecoration(
-                    labelText: 'Curriculum Academic Level',
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  items: const [
-                    DropdownMenuItem(value: 'Grade 9', child: Text('Grade 9 (MoE Curriculum)')),
-                    DropdownMenuItem(value: 'Grade 10', child: Text('Grade 10 (MoE Curriculum)')),
-                    DropdownMenuItem(value: 'Grade 11', child: Text('Grade 11 Preparatory')),
-                    DropdownMenuItem(value: 'Grade 12', child: Text('Grade 12 Preparatory & National Exam')),
-                    DropdownMenuItem(value: 'University', child: Text('University Undergraduate')),
-                  ],
-                  onChanged: (val) {
-                    if (val != null) setModalState(() => level = val);
-                  },
-                ),
-                const SizedBox(height: 20),
-                ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                  onPressed: () {
-                    final title = titleCtrl.text.trim();
-                    if (title.isNotEmpty) {
-                      setState(() {
-                        _myCourses.insert(0, {
-                          'id': DateTime.now().millisecondsSinceEpoch,
-                          'title': title,
-                          'level': level,
-                          'students': 1,
-                          'lessons': 0,
-                          'rating': 5.0,
-                        });
-                      });
-                      Navigator.pop(modalCtx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text("Course '$title' created successfully!"),
-                          backgroundColor: Colors.green,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '${course.title} — Enrolled Students (${students.length})',
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 10),
+              if (students.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Text('No students are enrolled in this course yet.'),
+                )
+              else
+                Flexible(
+                  child: ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: students.length,
+                    itemBuilder: (_, idx) {
+                      final s = students[idx];
+                      final sid = (s['student_id'] as num).toInt();
+                      final name = s['full_name']?.toString() ?? 'Student';
+                      return ListTile(
+                        leading: SmartUserAvatar(
+                          fullName: name,
+                          avatarUrl: ApiClient.resolveMediaUrl(s['avatar_url']?.toString()),
+                        ),
+                        title: Text(name),
+                        subtitle: Text('Progress: ${s['progress_percentage']}%'),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              tooltip: 'Message Student',
+                              icon: const Icon(Icons.chat_bubble_outline_rounded),
+                              onPressed: () async {
+                                Navigator.pop(ctx);
+                                await _openChatWithStudent(sid);
+                              },
+                            ),
+                            IconButton(
+                              tooltip: 'Video Call Student',
+                              icon: const Icon(Icons.videocam_outlined),
+                              onPressed: () async {
+                                Navigator.pop(ctx);
+                                await _startDirectCall(sid);
+                              },
+                            ),
+                          ],
                         ),
                       );
-                    }
-                  },
-                  child: const Text('Publish Course', style: TextStyle(fontWeight: FontWeight.bold)),
+                    },
+                  ),
                 ),
-              ],
-            ),
+            ],
           ),
         ),
       ),
     );
   }
 
-  void _showAddLessonModal(Map<String, dynamic> course) {
-    final titleCtrl = TextEditingController();
-    final urlCtrl = TextEditingController();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (modalCtx) => Padding(
-        padding: EdgeInsets.only(
-          left: 20,
-          right: 20,
-          top: 20,
-          bottom: MediaQuery.of(modalCtx).viewInsets.bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Add Lesson to ${course['title']}',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: titleCtrl,
-              decoration: InputDecoration(
-                labelText: 'Lesson Title',
-                hintText: 'e.g. Lesson 4: Ampere’s Law & Applications',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: urlCtrl,
-              decoration: InputDecoration(
-                labelText: 'YouTube Video URL or Video ID',
-                hintText: 'https://www.youtube.com/watch?v=...',
-                prefixIcon: const Icon(Icons.video_library, color: Colors.red),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-            const SizedBox(height: 18),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              onPressed: () {
-                if (titleCtrl.text.trim().isNotEmpty) {
-                  setState(() {
-                    course['lessons'] = (course['lessons'] as int) + 1;
-                  });
-                  Navigator.pop(modalCtx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text("Lesson '${titleCtrl.text.trim()}' added!"),
-                      backgroundColor: Colors.green,
-                    ),
-                  );
-                }
-              },
-              child: const Text('Save Lesson', style: TextStyle(fontWeight: FontWeight.bold)),
-            ),
-          ],
-        ),
-      ),
-    );
+  Future<void> _openChatWithStudent(int studentId) async {
+    try {
+      final conv = await ref
+          .read(messagingRepositoryProvider)
+          .createOrGetDirectConversation(targetUserId: studentId);
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => ChatScreen(conversation: conv)));
+    } catch (e) {
+      _snack(e.toString().replaceFirst('Exception: ', ''), error: true);
+    }
   }
 
-  void _showAddAnnouncementModal() {
-    final titleCtrl = TextEditingController();
-    final bodyCtrl = TextEditingController();
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (modalCtx) => Padding(
-        padding: EdgeInsets.only(
-          left: 20,
-          right: 20,
-          top: 20,
-          bottom: MediaQuery.of(modalCtx).viewInsets.bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text(
-              'Broadcast Course Announcement',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: titleCtrl,
-              decoration: InputDecoration(
-                labelText: 'Announcement Title',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: bodyCtrl,
-              maxLines: 3,
-              decoration: InputDecoration(
-                labelText: 'Announcement Message',
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-            const SizedBox(height: 18),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-              onPressed: () {
-                if (titleCtrl.text.trim().isNotEmpty) {
-                  setState(() {
-                    _announcements.insert(0, {
-                      'title': titleCtrl.text.trim(),
-                      'date': 'Just now',
-                      'course': 'Active Cohorts',
-                      'content': bodyCtrl.text.trim(),
-                    });
-                  });
-                  Navigator.pop(modalCtx);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Announcement published to students!')),
-                  );
-                }
-              },
-              child: const Text('Post Announcement', style: TextStyle(fontWeight: FontWeight.bold)),
-            ),
-          ],
-        ),
-      ),
-    );
+  Future<void> _startDirectCall(int studentId) async {
+    try {
+      final session = await ref.read(callRepositoryProvider).initiateCall(
+            callType: 'direct',
+            mediaMode: 'video',
+            targetUserId: studentId,
+          );
+      if (!mounted) return;
+      await Navigator.push(context, MaterialPageRoute(builder: (_) => VideoCallScreen(session: session)));
+    } on CallUnavailableException catch (e) {
+      _snack(e.message, error: true);
+    } catch (e) {
+      _snack(e.toString().replaceFirst('Exception: ', ''), error: true);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = ref.watch(authStateProvider).user;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final p = AppPalette.of(context);
+    final dash = _dashboard;
+    final prof = _profile;
+    final status = dash?.verificationStatus ?? prof?.verificationStatus ?? 'PENDING';
+    final isApproved = status == 'APPROVED';
 
-    // Security Guard Check
-    if (user == null || (user.role != 'teacher' && user.role != 'admin')) {
-      return Scaffold(
-        body: Center(
+    if (isApproved) {
+      // Ensure WebSocket connects immediately on teacher login so incoming calls arrive from any tab
+      ref.watch(messagingInboxProvider.select((s) => s.summary.totalBadgeCount));
+      ref.listen<bool>(
+        messagingInboxProvider.select((s) => s.wsConnected),
+        (prev, connected) {
+          if (connected && prev != true) {
+            _syncInitialIncomingCalls();
+          }
+        },
+      );
+    }
+
+    ref.listen<Map<String, dynamic>?>(incomingCallPayloadProvider, (prev, next) {
+      if (next == null || !mounted) return;
+      final session = CallSessionModel.fromJson(next);
+      ref.read(incomingCallPayloadProvider.notifier).state = null;
+      _presentIncomingCall(session);
+    });
+
+    Widget body;
+    if (_loading) {
+      body = const Center(child: CircularProgressIndicator());
+    } else if (_error != null) {
+      body = Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.lock, size: 64, color: Colors.red),
-              const SizedBox(height: 16),
-              const Text(
-                'Access Denied',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.red),
-              ),
-              const SizedBox(height: 8),
-              const Text('Instructor credentials required to view this dashboard.'),
-              const SizedBox(height: 20),
-              ElevatedButton(
-                onPressed: () {
-                  ref.read(authStateProvider.notifier).logout();
-                  Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (_) => const WelcomeScreen()),
-                    (route) => false,
-                  );
-                },
-                child: const Text('Back to Login'),
-              ),
+              Text(_error!, textAlign: TextAlign.center, style: TextStyle(color: p.textPrimary)),
+              const SizedBox(height: 12),
+              ElevatedButton(onPressed: _load, child: const Text('Retry')),
             ],
           ),
         ),
       );
+    } else if (_navIndex == 2) {
+      body = isApproved
+          ? const MessagesScreen()
+          : _lockedFeatureView(
+              p,
+              title: 'Messaging Locked Pending Verification',
+              subtitle: 'Complete your teacher verification profile & documents. Once approved by an Administrator, you can chat and start live video classes with enrolled students.',
+            );
+    } else if (_navIndex == 3) {
+      body = isApproved
+          ? QuizzesHubScreen(initialTabIndex: _quizInitialTab)
+          : _lockedFeatureView(
+              p,
+              title: 'AI Quiz Builder Locked Pending Verification',
+              subtitle: 'Your teacher account must be approved before generating, publishing, or grading quizzes.',
+            );
+    } else if (_navIndex == 4) {
+      body = const ProfileScreen();
+    } else if (_navIndex == 1) {
+      body = _buildCoursesTab(p, dash!, isApproved);
+    } else {
+      body = _buildHomeTab(p, dash!, prof!, isApproved);
     }
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-      appBar: AppBar(
-        title: Row(
+      backgroundColor: p.bgTop,
+      appBar: (_navIndex == 2 || _navIndex == 3 || _navIndex == 4)
+          ? null
+          : AppBar(
+              title: Text(
+                isApproved ? 'Instructor Console' : 'Teacher Verification Portal',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+              ),
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              actions: [
+                if (dash != null && prof != null)
+                  IconButton(
+                    tooltip: 'Notifications',
+                    onPressed: () => showNotificationsCenterSheet(
+                      context,
+                      ref,
+                      onOpenConversation: (cid) async {
+                        final nav = Navigator.of(context);
+                        final conv = await ref.read(messagingRepositoryProvider).listConversations();
+                        final match = conv.where((c) => c.id == cid).firstOrNull;
+                        if (match != null && mounted) {
+                          nav.push(
+                            MaterialPageRoute(builder: (_) => ChatScreen(conversation: match)),
+                          );
+                        }
+                      },
+                    ),
+                    icon: Badge(
+                      isLabelVisible: dash.unreadNotificationsCount > 0,
+                      label: Text('${dash.unreadNotificationsCount}'),
+                      child: const Icon(Icons.notifications_none_rounded),
+                    ),
+                  ),
+                IconButton(onPressed: _load, icon: const Icon(Icons.refresh_rounded)),
+                IconButton(
+                  tooltip: 'Sign Out',
+                  icon: const Icon(Icons.logout_rounded),
+                  onPressed: () => ref.read(authStateProvider.notifier).logout(),
+                ),
+              ],
+            ),
+      body: body,
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _navIndex,
+        onDestinationSelected: (idx) => setState(() {
+          _navIndex = idx;
+          if (idx != 3) _quizInitialTab = 0;
+        }),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.menu_book_rounded), label: 'Courses'),
+          NavigationDestination(icon: Icon(Icons.chat_bubble_rounded), label: 'Messages'),
+          NavigationDestination(icon: Icon(Icons.quiz_rounded), label: 'Quizzes'),
+          NavigationDestination(icon: Icon(Icons.person_rounded), label: 'Profile'),
+        ],
+      ),
+    );
+  }
+
+  Widget _lockedFeatureView(
+    AppPalette p, {
+    required String title,
+    required String subtitle,
+  }) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.school, size: 22, color: Colors.white),
-            const SizedBox(width: 8),
+            const Icon(Icons.hourglass_top_rounded, size: 58, color: Colors.amber),
+            const SizedBox(height: 14),
             Text(
-              'Teacher Portal',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
+              title,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: p.textPrimary, fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: p.textSecondary, height: 1.5),
+            ),
+            const SizedBox(height: 18),
+            ElevatedButton(
+              onPressed: () => setState(() => _navIndex = 0),
+              child: const Text('Go to Verification Dashboard'),
             ),
           ],
         ),
-        backgroundColor: const Color(0xFF4338CA),
-        foregroundColor: Colors.white,
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.logout, size: 20),
-            tooltip: 'Sign Out',
-            onPressed: () {
-              ref.read(authStateProvider.notifier).logout();
-              Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => const WelcomeScreen()),
-                (route) => false,
-              );
-            },
-          ),
-        ],
-        bottom: TabBar(
-          controller: _tabController,
-          indicatorColor: Colors.amberAccent,
-          indicatorWeight: 3,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white60,
-          labelStyle: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
-          tabs: const [
-            Tab(icon: Icon(Icons.dashboard_outlined, size: 20), text: 'Overview'),
-            Tab(icon: Icon(Icons.menu_book_outlined, size: 20), text: 'My Courses'),
-            Tab(icon: Icon(Icons.assignment_turned_in_outlined, size: 20), text: 'Grading'),
-            Tab(icon: Icon(Icons.campaign_outlined, size: 20), text: 'Notices'),
-          ],
-        ),
       ),
-      body: TabBarView(
-        controller: _tabController,
+    );
+  }
+
+  Widget _buildHomeTab(
+    AppPalette p,
+    TeacherDashboardData dash,
+    TeacherPrivateProfileModel prof,
+    bool isApproved,
+  ) {
+    final statusColor = switch (dash.verificationStatus) {
+      'APPROVED' => Colors.green,
+      'REJECTED' => Colors.redAccent,
+      _ => Colors.amber,
+    };
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
         children: [
-          // TAB 1: OVERVIEW & STATS
-          ListView(
-            padding: const EdgeInsets.all(16.0),
-            children: [
-              // Welcome Teacher Card
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF4338CA), Color(0xFF6366F1)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  borderRadius: BorderRadius.circular(20),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFF4338CA).withValues(alpha: 0.3),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: Row(
+          // Profile & Verification Banner
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: p.card,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: statusColor.withValues(alpha: 0.45)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    CircleAvatar(
-                      radius: 30,
-                      backgroundColor: Colors.white.withValues(alpha: 0.2),
-                      child: const Icon(Icons.co_present, size: 36, color: Colors.white),
+                    SmartUserAvatar(
+                      fullName: prof.fullName,
+                      avatarUrl: ApiClient.resolveMediaUrl(prof.avatarUrl),
+                      size: 56,
                     ),
-                    const SizedBox(width: 16),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            'Welcome, ${user.fullName}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            user.institution ?? 'Ethiopian Academic Institution',
-                            style: const TextStyle(color: Colors.white70, fontSize: 12),
-                          ),
-                          if (user.department != null) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              'Specialization: ${user.department}',
-                              style: const TextStyle(
-                                color: Colors.amberAccent,
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  prof.fullName,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: p.textPrimary,
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ],
+                              if (isApproved) ...[
+                                const SizedBox(width: 5),
+                                const Icon(Icons.verified_rounded, color: Color(0xFF00E5FF), size: 18),
+                              ],
+                            ],
+                          ),
+                          Text(
+                            '${prof.professionalTitle ?? prof.qualifications ?? 'Educator'}${prof.username != null ? ' • @${prof.username}' : ''}',
+                            style: TextStyle(color: p.textMuted, fontSize: 12),
+                          ),
                         ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: statusColor.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        dash.verificationStatus,
+                        style: TextStyle(color: statusColor, fontSize: 11, fontWeight: FontWeight.bold),
                       ),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(height: 20),
-
-              // Metrics Row
-              Row(
-                children: [
-                  _buildStatTile('Total Students', '735', Icons.people, Colors.blue),
-                  const SizedBox(width: 12),
-                  _buildStatTile('Active Courses', '${_myCourses.length}', Icons.book, Colors.teal),
-                  const SizedBox(width: 12),
-                  _buildStatTile('Submissions', '${_studentSubmissions.length}', Icons.task_alt, Colors.orange),
-                ],
-              ),
-              const SizedBox(height: 24),
-
-              // Quick Actions
-              const Text(
-                'Instructor Quick Actions',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
-              GridView.count(
-                crossAxisCount: 2,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                childAspectRatio: 1.35,
-                children: [
-                  _buildActionCard(
-                    icon: Icons.add_box,
-                    title: 'Create Course',
-                    subtitle: 'New Curriculum Unit',
-                    color: Colors.blue,
-                    onTap: _showCreateCourseModal,
-                  ),
-                  _buildActionCard(
-                    icon: Icons.quiz,
-                    title: 'Build Quiz',
-                    subtitle: 'Automatic AI Grading',
-                    color: Colors.orange,
-                    onTap: () {
-                      _tabController.animateTo(2);
-                    },
-                  ),
-                  _buildActionCard(
-                    icon: Icons.upload_file,
-                    title: 'Attach Video / PDF',
-                    subtitle: 'Upload Learning Media',
-                    color: Colors.purple,
-                    onTap: () {
-                      _tabController.animateTo(1);
-                    },
-                  ),
-                  _buildActionCard(
-                    icon: Icons.campaign,
-                    title: 'Announcement',
-                    subtitle: 'Broadcast to Cohort',
-                    color: Colors.redAccent,
-                    onTap: _showAddAnnouncementModal,
+                if (dash.verificationStatus == 'PENDING') ...[
+                  const SizedBox(height: 10),
+                  const Text(
+                    'Your teacher verification is pending Admin review. Complete your profile and upload your CV / qualification documents below.',
+                    style: TextStyle(color: Colors.amber, fontSize: 12.5),
                   ),
                 ],
-              ),
-            ],
-          ),
-
-          // TAB 2: MY COURSES
-          ListView(
-            padding: const EdgeInsets.all(16.0),
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Active Curricula & Courses', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4338CA),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                if (dash.verificationStatus == 'REJECTED') ...[
+                  const SizedBox(height: 10),
+                  Text(
+                    'Rejection reason: ${dash.rejectionReason ?? 'Additional documentation requested.'}',
+                    style: const TextStyle(color: Colors.redAccent, fontSize: 12.5, fontWeight: FontWeight.w600),
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: _editProfileDialog,
+                      icon: const Icon(Icons.edit_outlined, size: 17),
+                      label: const Text('Edit Teacher Profile'),
                     ),
-                    icon: const Icon(Icons.add, size: 16),
-                    label: const Text('Add Course', style: TextStyle(fontSize: 12)),
-                    onPressed: _showCreateCourseModal,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              ..._myCourses.map((c) => Card(
-                    elevation: 1.5,
-                    margin: const EdgeInsets.only(bottom: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF4338CA).withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: const Icon(Icons.school, color: Color(0xFF4338CA)),
+                    if (isApproved)
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => TeacherPublicProfileScreen(
+                                teacherId: prof.userId,
+                                initialName: prof.fullName,
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      c['title'] as String,
-                                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      c['level'] as String,
-                                      style: TextStyle(color: Colors.grey.shade600, fontSize: 11),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                          const Divider(height: 20),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text('${c['students']} Students • ${c['lessons']} Lessons', style: const TextStyle(fontSize: 12)),
-                              TextButton.icon(
-                                icon: const Icon(Icons.add_circle_outline, size: 16),
-                                label: const Text('Add Lesson / Video', style: TextStyle(fontSize: 12)),
-                                onPressed: () => _showAddLessonModal(c),
-                              ),
-                            ],
-                          ),
-                        ],
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.visibility_outlined, size: 17),
+                        label: const Text('Student View Profile'),
                       ),
-                    ),
-                  )),
-            ],
+                    if (dash.verificationStatus == 'REJECTED')
+                      ElevatedButton.icon(
+                        onPressed: _resubmitVerificationDialog,
+                        icon: const Icon(Icons.send_rounded, size: 17),
+                        label: const Text('Resubmit for Approval'),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
 
-          // TAB 3: GRADING & SUBMISSIONS
-          ListView(
-            padding: const EdgeInsets.all(16.0),
-            children: [
-              const Text('Student Submissions & Exam Grading', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 12),
-              ..._studentSubmissions.map((s) => Card(
-                    elevation: 1,
-                    margin: const EdgeInsets.only(bottom: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: s['status'] == 'Graded' ? Colors.green.withValues(alpha: 0.15) : Colors.orange.withValues(alpha: 0.15),
-                        child: Icon(
-                          s['status'] == 'Graded' ? Icons.check_circle : Icons.pending,
-                          color: s['status'] == 'Graded' ? Colors.green : Colors.orange,
+          const SizedBox(height: 14),
+
+          // Private Verification Documents Manager (CV + Qualifications + Optional Public CV)
+          Material(
+            color: p.card,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+              side: BorderSide(color: p.border),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Credentials & CV Documents (${prof.documents.length})',
+                    style: TextStyle(color: p.textPrimary, fontWeight: FontWeight.bold, fontSize: 15),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Private CV & qualification certificates are accessible only to you and verified Admins.',
+                    style: TextStyle(color: p.textMuted, fontSize: 11.5),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      ElevatedButton.icon(
+                        onPressed: () => _uploadVerificationDoc('cv'),
+                        icon: const Icon(Icons.upload_file_rounded, size: 17),
+                        label: const Text('Upload Private CV'),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () => _uploadVerificationDoc('qualification'),
+                        icon: const Icon(Icons.workspace_premium_outlined, size: 17),
+                        label: const Text('Add Qualification'),
+                      ),
+                      if (isApproved)
+                        OutlinedButton.icon(
+                          onPressed: () => _uploadVerificationDoc('public_cv'),
+                          icon: const Icon(Icons.public_rounded, size: 17),
+                          label: const Text('Publish Public CV'),
+                        ),
+                    ],
+                  ),
+                  if (prof.documents.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    ...prof.documents.map(
+                      (d) => ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(
+                          d.isPublic ? Icons.public_rounded : Icons.lock_outline_rounded,
+                          color: d.isPublic ? Colors.green : p.accent,
+                        ),
+                        title: Text(d.originalFilename, style: TextStyle(color: p.textPrimary, fontSize: 13)),
+                        subtitle: Text('${d.docType.toUpperCase()} • ${d.formattedSize}', style: TextStyle(color: p.textMuted, fontSize: 11)),
+                        trailing: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            IconButton(
+                              icon: const Icon(Icons.download_rounded, size: 19),
+                              onPressed: () => _openDocument(d),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 19),
+                              onPressed: () async {
+                                await ref.read(teacherRepositoryProvider).deleteDocument(d.id);
+                                _load();
+                              },
+                            ),
+                          ],
                         ),
                       ),
-                      title: Text(s['assignment'] as String, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-                      subtitle: Text('${s['studentName']} • ${s['course']} • ${s['submittedAt']}', style: const TextStyle(fontSize: 11)),
-                      trailing: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: s['status'] == 'Graded' ? Colors.green.withValues(alpha: 0.1) : Colors.orange.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          s['score'] as String,
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: s['status'] == 'Graded' ? Colors.green : Colors.orange,
-                          ),
-                        ),
-                      ),
-                      onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('Opening submission by ${s['studentName']}')),
-                        );
-                      },
                     ),
-                  )),
-            ],
-          ),
-
-          // TAB 4: ANNOUNCEMENTS & BROADCASTS
-          ListView(
-            padding: const EdgeInsets.all(16.0),
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Course Announcements', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                  ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF4338CA),
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    ),
-                    icon: const Icon(Icons.campaign, size: 16),
-                    label: const Text('Post', style: TextStyle(fontSize: 12)),
-                    onPressed: _showAddAnnouncementModal,
-                  ),
+                  ],
                 ],
               ),
-              const SizedBox(height: 12),
-              ..._announcements.map((a) => Card(
-                    elevation: 1,
-                    margin: const EdgeInsets.only(bottom: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(a['title'] as String, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-                              Text(a['date'] as String, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Text(a['content'] as String, style: const TextStyle(fontSize: 13, height: 1.35)),
-                          const SizedBox(height: 8),
-                          Text('Broadcast to: ${a['course']}', style: const TextStyle(fontSize: 11, color: Color(0xFF4338CA), fontWeight: FontWeight.w600)),
-                        ],
-                      ),
-                    ),
-                  )),
-            ],
+            ),
           ),
+
+          if (isApproved) ...[
+            const SizedBox(height: 14),
+            // Real Teaching Analytics
+            Row(
+              children: [
+                _statCard(
+                  p,
+                  '${dash.analytics['assigned_courses_count'] ?? dash.assignedCourses.length}',
+                  'Courses',
+                  Icons.menu_book_rounded,
+                  AppColors.primary,
+                  onTap: () => setState(() => _navIndex = 1),
+                ),
+                const SizedBox(width: 8),
+                _statCard(
+                  p,
+                  '${dash.uniqueStudentsCount}',
+                  'Students',
+                  Icons.people_rounded,
+                  Colors.teal,
+                  onTap: () => setState(() => _navIndex = 1),
+                ),
+                const SizedBox(width: 8),
+                _statCard(
+                  p,
+                  '${dash.studyGroups.length}',
+                  'Groups',
+                  Icons.groups_rounded,
+                  Colors.indigo,
+                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const StudyGroupsScreen())).then((_) => _load()),
+                ),
+                const SizedBox(width: 8),
+                _statCard(
+                  p,
+                  '${dash.pendingReviewsCount}',
+                  'To Grade',
+                  Icons.grading_rounded,
+                  Colors.orange,
+                  onTap: () => setState(() {
+                    _quizInitialTab = 1;
+                    _navIndex = 3;
+                  }),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+
+            // Quick Links Row
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => const StudyGroupsScreen())).then((_) => _load());
+                  },
+                  icon: const Icon(Icons.groups_rounded, size: 18),
+                  label: const Text('Manage Study Groups'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => setState(() => _navIndex = 3),
+                  icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                  label: const Text('AI Quizzes & Grading'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _requestCourseAssignmentDialog,
+                  icon: const Icon(Icons.add_task_rounded, size: 18),
+                  label: const Text('Request Course Assignment'),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 16),
+            Text('Upcoming Live Sessions (${dash.upcomingSessions.length})', style: TextStyle(color: p.textPrimary, fontWeight: FontWeight.bold, fontSize: 15)),
+            const SizedBox(height: 8),
+            if (dash.upcomingSessions.isEmpty)
+              Text('No upcoming scheduled sessions yet.', style: TextStyle(color: p.textMuted))
+            else
+              ...dash.upcomingSessions.map(
+                (s) => Card(
+                  child: ListTile(
+                    leading: Icon(Icons.video_call_rounded, color: p.accent),
+                    title: Text(s['title']?.toString() ?? 'Session'),
+                    subtitle: Text(
+                      s['scheduled_start'] != null
+                          ? DateFormat('MMM d, HH:mm').format(DateTime.parse(s['scheduled_start'].toString()).toLocal())
+                          : '',
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildStatTile(String label, String value, IconData icon, Color color) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: color.withValues(alpha: 0.2)),
-        ),
-        child: Column(
-          children: [
-            Icon(icon, color: color, size: 22),
-            const SizedBox(height: 6),
-            Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: color)),
-            const SizedBox(height: 2),
-            Text(label, style: const TextStyle(fontSize: 10, color: Colors.grey), textAlign: TextAlign.center),
+  Widget _buildCoursesTab(
+    AppPalette p,
+    TeacherDashboardData dash,
+    bool isApproved,
+  ) {
+    if (!isApproved) {
+      return _lockedFeatureView(
+        p,
+        title: 'Course Access Pending Admin Approval',
+        subtitle: 'Courses assigned by Administrators appear here once your verification status is APPROVED.',
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.blue.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Text(
+              'Course & video creation, editing, and publishing belong strictly to Platform Administrators. Teachers can teach assigned courses, message enrolled students, and report content issues.',
+              style: TextStyle(fontSize: 12),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Assigned Courses (${dash.assignedCourses.length})',
+                style: TextStyle(color: p.textPrimary, fontWeight: FontWeight.bold, fontSize: 16),
+              ),
+              TextButton.icon(
+                onPressed: _requestCourseAssignmentDialog,
+                icon: const Icon(Icons.add_circle_outline, size: 18),
+                label: const Text('Request Course'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (dash.assignedCourses.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(20),
+                child: Text('No courses assigned yet. Submit a course assignment request to Admin.'),
+              ),
+            )
+          else
+            ...dash.assignedCourses.map(
+              (c) => Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                child: ListTile(
+                  title: Text(c.title, style: const TextStyle(fontWeight: FontWeight.bold)),
+                  subtitle: Text('${c.gradeLevel ?? c.level} • ${c.enrolledStudentsCount} students • ${c.roleInCourse}'),
+                  trailing: PopupMenuButton<String>(
+                    onSelected: (v) {
+                      if (v == 'students') _showCourseStudentsSheet(c);
+                      if (v == 'report') _reportCourseIssueDialog(c);
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'students', child: Text('View Students / Chat / Call')),
+                      PopupMenuItem(value: 'report', child: Text('Report Content Issue')),
+                    ],
+                  ),
+                  onTap: () => _showCourseStudentsSheet(c),
+                ),
+              ),
+            ),
+          if (dash.assignmentRequests.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Text('My Assignment Requests', style: TextStyle(color: p.textPrimary, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            ...dash.assignmentRequests.map(
+              (r) => Card(
+                child: ListTile(
+                  title: Text(r['course_title']?.toString() ?? 'Course #${r['course_id']}'),
+                  subtitle: Text(r['review_note']?.toString() ?? r['reason']?.toString() ?? ''),
+                  trailing: Chip(label: Text('${r['status']}'.toUpperCase())),
+                ),
+              ),
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
 
-  Widget _buildActionCard({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required Color color,
-    required VoidCallback onTap,
+  Widget _statCard(
+    AppPalette p,
+    String val,
+    String label,
+    IconData icon,
+    Color color, {
+    VoidCallback? onTap,
   }) {
-    return Card(
-      elevation: 1,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    return Expanded(
       child: InkWell(
-        onTap: onTap,
         borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+          decoration: BoxDecoration(
+            color: p.card,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: p.border),
+          ),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              CircleAvatar(
-                radius: 18,
-                backgroundColor: color.withValues(alpha: 0.15),
-                child: Icon(icon, color: color, size: 20),
-              ),
-              const SizedBox(height: 10),
-              Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
-              Text(subtitle, style: TextStyle(fontSize: 10, color: Colors.grey.shade600)),
+              Icon(icon, color: color, size: 20),
+              const SizedBox(height: 4),
+              Text(val, style: TextStyle(color: p.textPrimary, fontSize: 16, fontWeight: FontWeight.bold)),
+              Text(label, style: TextStyle(color: p.textMuted, fontSize: 10.5)),
             ],
           ),
         ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:smartlearn_ai/core/constants/app_colors.dart';
+import 'package:smartlearn_ai/core/localization/app_localizations.dart';
 import 'package:smartlearn_ai/core/widgets/gradient_card.dart';
 
 class PhotomathSolverView extends ConsumerStatefulWidget {
@@ -120,7 +121,7 @@ class _PhotomathSolverViewState extends ConsumerState<PhotomathSolverView>
                     ),
                     child: Text(
                       _equationController.text.isEmpty
-                          ? 'Point camera at equation'
+                          ? context.tr('point_camera_equation')
                           : _equationController.text,
                       style: const TextStyle(
                         color: Colors.white,
@@ -168,14 +169,14 @@ class _PhotomathSolverViewState extends ConsumerState<PhotomathSolverView>
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: Colors.white24),
                     ),
-                    child: const Row(
+                    child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.camera_alt, color: Colors.cyanAccent, size: 14),
-                        SizedBox(width: 6),
+                        const Icon(Icons.camera_alt, color: Colors.cyanAccent, size: 14),
+                        const SizedBox(width: 6),
                         Text(
-                          'Photomath Smart Scanner OCR',
-                          style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                          context.tr('photomath_ocr_tag'),
+                          style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
                         ),
                       ],
                     ),
@@ -203,8 +204,8 @@ class _PhotomathSolverViewState extends ConsumerState<PhotomathSolverView>
           controller: _equationController,
           style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
           decoration: InputDecoration(
-            labelText: 'Type or Paste Equation',
-            hintText: 'e.g. 2x² + 5x - 3 = 0',
+            labelText: context.tr('type_or_paste_eq'),
+            hintText: context.tr('eq_hint'),
             prefixIcon: const Icon(Icons.calculate, color: AppColors.primary),
             suffixIcon: IconButton(
               icon: const Icon(Icons.clear),
@@ -236,9 +237,9 @@ class _PhotomathSolverViewState extends ConsumerState<PhotomathSolverView>
         const SizedBox(height: 14),
 
         // Sample Presets Carousel
-        const Text(
-          'Sample University & High-School Problems',
-          style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
+        Text(
+          context.tr('sample_math_problems'),
+          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 8),
         SingleChildScrollView(
@@ -275,7 +276,7 @@ class _PhotomathSolverViewState extends ConsumerState<PhotomathSolverView>
                   )
                 : const Icon(Icons.auto_awesome),
             label: Text(
-              _isScanning ? 'Photomath Neural Engine Solving...' : 'Solve with Step-by-Step Proof',
+              _isScanning ? context.tr('photomath_solving') : context.tr('solve_step_by_step'),
               style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
             ),
             style: ElevatedButton.styleFrom(
@@ -314,17 +315,17 @@ class _PhotomathSolverViewState extends ConsumerState<PhotomathSolverView>
                 child: const Icon(Icons.check_circle, color: Colors.green, size: 24),
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Verified Step-by-Step Solution',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                      context.tr('verified_step_solution'),
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
                     ),
                     Text(
-                      'Engine: Photomath Symbolic AI • Exact precision',
-                      style: TextStyle(color: Colors.grey, fontSize: 12),
+                      context.tr('photomath_engine_tag'),
+                      style: const TextStyle(color: Colors.grey, fontSize: 12),
                     ),
                   ],
                 ),
@@ -336,8 +337,8 @@ class _PhotomathSolverViewState extends ConsumerState<PhotomathSolverView>
           // Step 1
           _buildStepRow(
             stepNumber: '1',
-            title: 'Identify Problem Form & Coefficients',
-            detail: 'Input: $eq\nStandard quadratic equation format: ax² + bx + c = 0 where a = 2, b = 5, c = -3.',
+            title: context.tr('step1_title'),
+            detail: context.tr('step1_detail', {'eq': eq}),
             isDark: isDark,
           ),
           const SizedBox(height: 14),
@@ -345,8 +346,8 @@ class _PhotomathSolverViewState extends ConsumerState<PhotomathSolverView>
           // Step 2
           _buildStepRow(
             stepNumber: '2',
-            title: 'Compute Discriminant (Δ)',
-            detail: 'Δ = b² - 4ac\nΔ = (5)² - 4(2)(-3) = 25 + 24 = 49 > 0\nSince Δ > 0, there are two distinct real roots.',
+            title: context.tr('step2_title'),
+            detail: context.tr('step2_detail'),
             isDark: isDark,
           ),
           const SizedBox(height: 14),
@@ -354,8 +355,8 @@ class _PhotomathSolverViewState extends ConsumerState<PhotomathSolverView>
           // Step 3
           _buildStepRow(
             stepNumber: '3',
-            title: 'Apply Quadratic Formula',
-            detail: 'x = (-b ± √Δ) / 2a\nx = (-5 ± √49) / (2 × 2) = (-5 ± 7) / 4\n• x₁ = (-5 + 7) / 4 = 2/4 = 1/2 = 0.5\n• x₂ = (-5 - 7) / 4 = -12/4 = -3',
+            title: context.tr('step3_title'),
+            detail: context.tr('step3_detail'),
             isDark: isDark,
           ),
           const SizedBox(height: 18),
@@ -374,15 +375,15 @@ class _PhotomathSolverViewState extends ConsumerState<PhotomathSolverView>
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: AppColors.primary.withOpacity(0.4)),
             ),
-            child: const Column(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Final Exact Roots:',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primary),
+                  context.tr('final_exact_roots'),
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primary),
                 ),
-                SizedBox(height: 6),
-                Text(
+                const SizedBox(height: 6),
+                const Text(
                   'x = 1/2 (0.5)  or  x = -3',
                   style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18),
                 ),
@@ -397,10 +398,10 @@ class _PhotomathSolverViewState extends ConsumerState<PhotomathSolverView>
               width: double.infinity,
               child: OutlinedButton.icon(
                 onPressed: () {
-                  widget.onAskAiTutor!('Please explain step 2 and step 3 of solving: $eq in simple terms');
+                  widget.onAskAiTutor!(context.tr('explain_step_prompt', {'eq': eq}));
                 },
                 icon: const Icon(Icons.chat_bubble_outline, size: 18),
-                label: const Text('Ask DeepSeek / ChatGPT to explain this step'),
+                label: Text(context.tr('ask_ai_explain_step')),
                 style: OutlinedButton.styleFrom(
                   foregroundColor: AppColors.primary,
                   side: const BorderSide(color: AppColors.primary),

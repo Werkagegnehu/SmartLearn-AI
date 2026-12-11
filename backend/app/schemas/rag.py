@@ -16,8 +16,8 @@ class SearchResultChunk(BaseModel):
 class RAGAnswerRequest(BaseModel):
     query: str
     document_id: Optional[int] = None
-    provider: str = "openai"
-    model: str = "gpt-4o"
+    provider: str = "openrouter"
+    model: str = "openai/gpt-4o"
 
 class RAGAnswerResponse(BaseModel):
     answer: str

@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
-/// Fallback Material Localizations Delegate that ensures unsupported locales
-/// like 'om' (Oromo) and 'ti' (Tigrinya) safely fall back to DefaultMaterialLocalizations
-/// instead of crashing Flutter with a red & black error screen.
+/// Fallback Material Localizations Delegate for locales not shipped in
+/// `GlobalMaterialLocalizations` (e.g. 'om' Afaan Oromo and 'ti' Tigrinya).
 class FallbackMaterialLocalizationsDelegate extends LocalizationsDelegate<MaterialLocalizations> {
   const FallbackMaterialLocalizationsDelegate();
 
   @override
-  bool isSupported(Locale locale) => true;
+  bool isSupported(Locale locale) => !GlobalMaterialLocalizations.delegate.isSupported(locale);
 
   @override
   Future<MaterialLocalizations> load(Locale locale) {
@@ -19,13 +19,13 @@ class FallbackMaterialLocalizationsDelegate extends LocalizationsDelegate<Materi
   bool shouldReload(FallbackMaterialLocalizationsDelegate old) => false;
 }
 
-/// Fallback Cupertino Localizations Delegate that ensures 'am', 'om', and 'ti'
-/// safely fall back to DefaultCupertinoLocalizations instead of crashing Flutter.
+/// Fallback Cupertino Localizations Delegate for 'om', 'ti', or any locale
+/// not supported by `GlobalCupertinoLocalizations`.
 class FallbackCupertinoLocalizationsDelegate extends LocalizationsDelegate<CupertinoLocalizations> {
   const FallbackCupertinoLocalizationsDelegate();
 
   @override
-  bool isSupported(Locale locale) => true;
+  bool isSupported(Locale locale) => !GlobalCupertinoLocalizations.delegate.isSupported(locale);
 
   @override
   Future<CupertinoLocalizations> load(Locale locale) {
@@ -34,4 +34,21 @@ class FallbackCupertinoLocalizationsDelegate extends LocalizationsDelegate<Cuper
 
   @override
   bool shouldReload(FallbackCupertinoLocalizationsDelegate old) => false;
+}
+
+/// Fallback Widgets Localizations Delegate ensuring LTR layout and semantics
+/// never fail on Android phones when switching to 'om' or 'ti'.
+class FallbackWidgetsLocalizationsDelegate extends LocalizationsDelegate<WidgetsLocalizations> {
+  const FallbackWidgetsLocalizationsDelegate();
+
+  @override
+  bool isSupported(Locale locale) => !GlobalWidgetsLocalizations.delegate.isSupported(locale);
+
+  @override
+  Future<WidgetsLocalizations> load(Locale locale) {
+    return DefaultWidgetsLocalizations.load(locale);
+  }
+
+  @override
+  bool shouldReload(FallbackWidgetsLocalizationsDelegate old) => false;
 }

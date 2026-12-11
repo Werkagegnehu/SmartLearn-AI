@@ -2,11 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:smartlearn_ai/core/theme/theme_provider.dart';
+import 'package:smartlearn_ai/core/localization/app_localizations.dart';
 import 'package:smartlearn_ai/core/localization/language_provider.dart';
 import 'package:smartlearn_ai/core/localization/app_localizations_delegates.dart';
+import 'package:smartlearn_ai/features/admin/presentation/admin_dashboard_screen.dart';
 import 'package:smartlearn_ai/features/auth/presentation/auth_provider.dart';
 import 'package:smartlearn_ai/features/auth/presentation/splash_screen.dart';
 import 'package:smartlearn_ai/features/main_scaffold.dart';
+import 'package:smartlearn_ai/features/teacher/presentation/teacher_dashboard_screen.dart';
 
 void main() {
   runApp(
@@ -39,29 +42,39 @@ class SmartLearnApp extends ConsumerWidget {
         Locale('ti', ''), // Tigrinya
       ],
       localizationsDelegates: const [
-        FallbackMaterialLocalizationsDelegate(),
-        FallbackCupertinoLocalizationsDelegate(),
+        AppLocalizations.delegate,
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
+        FallbackMaterialLocalizationsDelegate(),
+        FallbackCupertinoLocalizationsDelegate(),
+        FallbackWidgetsLocalizationsDelegate(),
       ],
       localeResolutionCallback: (deviceLocale, supportedLocales) {
         if (deviceLocale != null) {
+          final code = AppLocalizations.normalizeCode(deviceLocale.languageCode);
           for (final supported in supportedLocales) {
-            if (supported.languageCode == deviceLocale.languageCode) {
+            if (supported.languageCode == code) {
               return supported;
             }
           }
         }
         return const Locale('en', '');
       },
-      home: _buildHome(authState.status),
+      home: _buildHome(authState),
     );
   }
 
-  Widget _buildHome(AuthStatus status) {
-    switch (status) {
+  Widget _buildHome(AuthState authState) {
+    switch (authState.status) {
       case AuthStatus.authenticated:
+        final role = authState.user?.role.toLowerCase().trim() ?? 'student';
+        if (role == 'teacher') {
+          return const TeacherDashboardScreen();
+        }
+        if (role == 'admin') {
+          return const AdminDashboardScreen();
+        }
         return const MainScaffold();
       case AuthStatus.unauthenticated:
         return const SplashScreen();

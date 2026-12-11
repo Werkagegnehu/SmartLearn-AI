@@ -14,9 +14,9 @@ if (Test-Path $flutterBin) {
 
 # Find Python executable
 $pyCandidates = @(
+    "$PSScriptRoot\backend\runtime\python.exe",
     "$PSScriptRoot\backend\.venv\Scripts\python.exe",
     "$PSScriptRoot\backend\venv\Scripts\python.exe",
-    "C:\project\orthodox_ai\backend\runtime\python.exe",
     "C:\Users\dell\AppData\Local\Python\pythoncore-3.15-64\python.exe",
     "python.exe"
 )
@@ -32,7 +32,7 @@ if (-not $pyExe) { $pyExe = "python.exe" }
 
 Write-Host "[1/2] Starting FastAPI Backend server with $pyExe..." -ForegroundColor Green
 $backendDir = Join-Path $PSScriptRoot "backend"
-Start-Process cmd.exe -ArgumentList "/k `"$pyExe`" -m uvicorn app.main:app --host 127.0.0.1 --port 8000" -WorkingDirectory $backendDir
+Start-Process cmd.exe -ArgumentList "/k `"$pyExe`" -m uvicorn app.main:app --host 0.0.0.0 --port 8000" -WorkingDirectory $backendDir
 
 Write-Host "Waiting for backend to initialize..." -ForegroundColor Yellow
 Start-Sleep -Seconds 3

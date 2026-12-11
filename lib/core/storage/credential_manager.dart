@@ -1,46 +1,42 @@
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Persists non-secret convenience session metadata (saved email, Remember Me flag,
+/// and cached user summary). Plaintext passwords are NEVER stored.
 class CredentialManager {
   static const String _keyEmail = 'smartlearn_saved_email';
-  static const String _keyPassword = 'smartlearn_saved_password';
+  static const String _legacyPasswordKey = 'smartlearn_saved_password';
   static const String _keyRememberMe = 'smartlearn_remember_me';
   static const String _keyCachedUser = 'smartlearn_cached_user';
   static const String _keyLocalAccounts = 'smartlearn_local_accounts_list';
 
-  static const String defaultEmail = '';
-  static const String defaultPassword = '';
-
   static Future<void> saveCredentials({
     required String email,
-    required String password,
+    String? password,
     required bool rememberMe,
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    if (rememberMe) {
-      await prefs.setString(_keyEmail, email);
-      await prefs.setString(_keyPassword, password);
-      await prefs.setBool(_keyRememberMe, true);
+    // Always purge any legacy stored password for security compliance
+    await prefs.remove(_legacyPasswordKey);
+    await prefs.setBool(_keyRememberMe, rememberMe);
+    if (rememberMe && email.trim().isNotEmpty) {
+      await prefs.setString(_keyEmail, email.trim());
     } else {
       await prefs.remove(_keyEmail);
-      await prefs.remove(_keyPassword);
-      await prefs.setBool(_keyRememberMe, false);
     }
   }
 
   static Future<Map<String, dynamic>> loadCredentials() async {
     final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_legacyPasswordKey);
     final rememberMe = prefs.getBool(_keyRememberMe) ?? true;
-    final email = prefs.getString(_keyEmail) ?? defaultEmail;
-    final password = prefs.getString(_keyPassword) ?? defaultPassword;
+    final email = rememberMe ? (prefs.getString(_keyEmail) ?? '') : '';
     return {
       'email': email,
-      'password': password,
       'rememberMe': rememberMe,
     };
   }
 
-  // --- Persistent User Profile for Instant Auto-Login ---
   static Future<void> cacheUserProfile(Map<String, dynamic> userJson) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyCachedUser, jsonEncode(userJson));
@@ -62,7 +58,6 @@ class CredentialManager {
     await prefs.remove(_keyCachedUser);
   }
 
-  // --- Local Accounts List for One-Tap Account Switcher ---
   static Future<void> addAccountToLocalList({
     required String email,
     required String fullName,
@@ -70,14 +65,12 @@ class CredentialManager {
   }) async {
     final prefs = await SharedPreferences.getInstance();
     final list = await getLocalAccountsList();
-    // Avoid duplicate emails
     list.removeWhere((item) => item['email']?.toLowerCase() == email.toLowerCase());
     list.insert(0, {
       'email': email,
       'fullName': fullName,
       'role': role,
     });
-    // Keep up to 6 accounts
     if (list.length > 6) list.removeLast();
     await prefs.setString(_keyLocalAccounts, jsonEncode(list));
   }
@@ -91,28 +84,6 @@ class CredentialManager {
         return raw.map((e) => Map<String, String>.from(e as Map)).toList();
       } catch (_) {}
     }
-    // Default system accounts available on every install
-    return [
-      {
-        'email': 'werkagegnehugeletaw@gmail.com',
-        'fullName': 'Werkagegnehu Geletaw',
-        'role': 'Student',
-      },
-      {
-        'email': 'student@smartlearn.ai',
-        'fullName': 'Abebe Bikila',
-        'role': 'Student',
-      },
-      {
-        'email': 'teacher@smartlearn.ai',
-        'fullName': 'Prof. Abebe Bekele',
-        'role': 'Instructor',
-      },
-      {
-        'email': 'admin@smartlearn.ai',
-        'fullName': 'System Administrator',
-        'role': 'Admin',
-      },
-    ];
+    return const [];
   }
 }

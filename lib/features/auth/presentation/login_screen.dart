@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:smartlearn_ai/core/constants/app_colors.dart';
+import 'package:smartlearn_ai/core/localization/app_localizations.dart';
 import 'package:smartlearn_ai/core/widgets/app_logo.dart';
 import 'package:smartlearn_ai/core/widgets/animated_pressable.dart';
 import 'package:smartlearn_ai/core/storage/credential_manager.dart';
+import 'package:smartlearn_ai/features/auth/data/auth_repository.dart';
+import 'package:smartlearn_ai/features/auth/data/google_auth_service.dart';
+import 'package:smartlearn_ai/features/auth/presentation/auth_modals.dart';
 import 'package:smartlearn_ai/features/auth/presentation/auth_provider.dart';
 import 'package:smartlearn_ai/features/auth/presentation/register_screen.dart';
-import 'package:smartlearn_ai/features/main_scaffold.dart';
-import 'package:smartlearn_ai/features/teacher/presentation/teacher_dashboard_screen.dart';
-import 'package:smartlearn_ai/features/admin/presentation/admin_dashboard_screen.dart';
 import 'package:smartlearn_ai/core/network/api_client.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -25,6 +26,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _obscurePassword = true;
   bool _rememberMe = true;
   bool _isServerConnected = false;
+  bool _isGoogleLoading = false;
 
   @override
   void initState() {
@@ -46,7 +48,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     if (mounted) {
       setState(() {
         _emailController.text = (creds['email'] as String?) ?? '';
-        _passwordController.text = (creds['password'] as String?) ?? '';
         _rememberMe = (creds['rememberMe'] as bool?) ?? true;
       });
     }
@@ -59,111 +60,113 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     super.dispose();
   }
 
-  void _submitLogin() async {
+  Future<void> _submitLogin() async {
     if (_formKey.currentState!.validate()) {
       FocusScope.of(context).unfocus();
-      final email = _emailController.text.trim();
+      final email = _emailController.text.trim().toLowerCase();
       final password = _passwordController.text;
 
-      if (_rememberMe) {
-        await CredentialManager.saveCredentials(
-          email: email,
-          password: password,
-          rememberMe: _rememberMe,
-        );
-      } else {
-        await CredentialManager.saveCredentials(
-          email: '',
-          password: '',
-          rememberMe: false,
-        );
-      }
+      await ref.read(authRepositoryProvider).storage.saveRememberMe(_rememberMe);
+      await CredentialManager.saveCredentials(
+        email: email,
+        rememberMe: _rememberMe,
+      );
 
-      ref.read(authStateProvider.notifier).login(email, password);
+      await ref.read(authStateProvider.notifier).login(email, password);
     }
   }
 
-  void _showForgotPasswordDialog() {
-    final resetEmailController = TextEditingController(text: _emailController.text.trim());
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  Future<void> _handleGoogleSignIn() async {
+    if (_isGoogleLoading) return;
+    setState(() => _isGoogleLoading = true);
+    try {
+      await ref.read(authRepositoryProvider).storage.saveRememberMe(_rememberMe);
+      final outcome = await ref.read(authFlowRepositoryProvider).signInWithGoogle(role: 'student');
+      if (!mounted) return;
 
-    showDialog(
-      context: context,
-      builder: (dialogCtx) => AlertDialog(
-        backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Row(
-          children: [
-            Icon(Icons.lock_reset, color: AppColors.primary),
-            SizedBox(width: 8),
-            Text('Reset Password', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Enter your registered email address and we will dispatch password recovery instructions.',
-              style: TextStyle(fontSize: 13, height: 1.4),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: resetEmailController,
-              keyboardType: TextInputType.emailAddress,
-              decoration: InputDecoration(
-                labelText: 'Email Address',
-                prefixIcon: const Icon(Icons.email_outlined),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogCtx),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            onPressed: () {
-              final email = resetEmailController.text.trim();
-              if (email.isNotEmpty && email.contains('@')) {
-                Navigator.pop(dialogCtx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text('Password reset instructions sent to $email'),
-                    backgroundColor: Colors.green,
-                  ),
-                );
-              }
-            },
-            child: const Text('Send Reset Link'),
-          ),
-        ],
+      if (outcome.user != null) {
+        await ref.read(authStateProvider.notifier).updateUser(outcome.user!);
+        if (!mounted) return;
+        _navigateToRoleDashboard(outcome.user!.role);
+        return;
+      }
+
+      if (outcome.linkingRequired &&
+          outcome.email != null &&
+          outcome.linkingToken != null) {
+        setState(() => _isGoogleLoading = false);
+        final linked = await showGoogleAccountLinkDialog(
+          context,
+          ref,
+          email: outcome.email!,
+          linkingToken: outcome.linkingToken!,
+          message: outcome.message ?? 'Authenticate your existing account to link Google.',
+        );
+        if (linked != null && mounted) {
+          await ref.read(authStateProvider.notifier).updateUser(linked);
+          if (!mounted) return;
+          _navigateToRoleDashboard(linked.role);
+        }
+        return;
+      }
+    } on EmailNotVerifiedException catch (e) {
+      if (!mounted) return;
+      setState(() => _isGoogleLoading = false);
+      final verified = await showVerifyEmailSheet(
+        context,
+        ref,
+        email: e.email,
+        initialMessage: e.message,
+      );
+      if (verified != null && mounted) {
+        await ref.read(authStateProvider.notifier).updateUser(verified);
+        if (!mounted) return;
+        _navigateToRoleDashboard(verified.role);
+      }
+      return;
+    } on GoogleSignInUserCanceledException catch (e) {
+      if (mounted) _showErrorSnack(e.message, isInfo: true);
+    } on GoogleSignInConfigException catch (e) {
+      if (mounted) _showErrorSnack(e.message);
+    } catch (e) {
+      if (mounted) _showErrorSnack(e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _isGoogleLoading = false);
+    }
+  }
+
+  void _showErrorSnack(String message, {bool isInfo = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isInfo ? const Color(0xFF1E293B) : Colors.redAccent,
+        behavior: SnackBarBehavior.floating,
       ),
     );
   }
 
-  void _navigateToRoleDashboard(String role) {
-    Widget target;
-    final normalized = role.toLowerCase().trim();
-    if (normalized == 'teacher') {
-      target = const TeacherDashboardScreen();
-    } else if (normalized == 'admin') {
-      target = const AdminDashboardScreen();
-    } else {
-      target = const MainScaffold();
-    }
-
-    Navigator.of(context).pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => target),
-      (route) => false,
+  void _showForgotPasswordDialog() {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _ForgotPasswordDialog(
+        initialEmail: _emailController.text.trim(),
+        onPasswordUpdated: (message) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(message), backgroundColor: Colors.green),
+          );
+        },
+      ),
     );
+  }
+
+  bool _hasNavigated = false;
+
+  void _navigateToRoleDashboard(String role) {
+    if (!mounted || _hasNavigated) return;
+    _hasNavigated = true;
+    navigateToRoleDashboard(context, role);
   }
 
   @override
@@ -173,10 +176,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final isLoading = authState.status == AuthStatus.loading;
 
     // Listen for authentication completion to navigate directly to role-based dashboard
-    ref.listen<AuthState>(authStateProvider, (prev, next) {
+    ref.listen<AuthState>(authStateProvider, (prev, next) async {
+      if (ModalRoute.of(context)?.isCurrent != true) return;
       if (next.status == AuthStatus.authenticated && next.user != null) {
         _navigateToRoleDashboard(next.user!.role);
       } else if (next.status == AuthStatus.unauthenticated && next.errorMessage != null) {
+        if (next.errorCode == 'EMAIL_NOT_VERIFIED') {
+          final verified = await showVerifyEmailSheet(
+            context,
+            ref,
+            email: _emailController.text.trim().toLowerCase(),
+            initialMessage: next.errorMessage,
+          );
+          if (verified != null && mounted) {
+            await ref.read(authStateProvider.notifier).updateUser(verified);
+            if (!mounted) return;
+            _navigateToRoleDashboard(verified.role);
+          }
+          return;
+        }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Row(
@@ -231,7 +249,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const SizedBox(height: 20),
                   Center(
                     child: Text(
-                      'Welcome Back',
+                      context.tr('login_welcome_back'),
                       style: TextStyle(
                         fontSize: 26,
                         fontWeight: FontWeight.w800,
@@ -243,7 +261,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   const SizedBox(height: 6),
                   Center(
                     child: Text(
-                      'Sign in to access your courses, curriculum, and AI tutor',
+                      context.tr('login_subtitle'),
                       style: TextStyle(
                         fontSize: 13,
                         color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
@@ -260,7 +278,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     textInputAction: TextInputAction.next,
                     style: TextStyle(color: isDark ? Colors.white : Colors.black87),
                     decoration: InputDecoration(
-                      labelText: 'Email Address',
+                      labelText: context.tr('email_address'),
                       hintText: 'student@smartlearn.ai',
                       prefixIcon: const Icon(Icons.email_outlined, color: AppColors.primary),
                       filled: true,
@@ -283,11 +301,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
                     validator: (val) {
-                      if (val == null || val.trim().isEmpty) {
-                        return 'Please enter your email';
+                      final trimmed = (val ?? '').trim().toLowerCase();
+                      if (trimmed.isEmpty) {
+                        return context.tr('enter_email_error');
                       }
-                      if (!val.contains('@') || !val.contains('.')) {
-                        return 'Please enter a valid email address';
+                      if (!RegExp(r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$')
+                          .hasMatch(trimmed)) {
+                        return context.tr('enter_valid_email_error');
                       }
                       return null;
                     },
@@ -302,7 +322,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     onFieldSubmitted: (_) => _submitLogin(),
                     style: TextStyle(color: isDark ? Colors.white : Colors.black87),
                     decoration: InputDecoration(
-                      labelText: 'Password',
+                      labelText: context.tr('password'),
                       prefixIcon: const Icon(Icons.lock_outline, color: AppColors.primary),
                       suffixIcon: IconButton(
                         icon: Icon(
@@ -332,10 +352,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                     validator: (val) {
                       if (val == null || val.isEmpty) {
-                        return 'Please enter your password';
+                        return context.tr('enter_password_error');
                       }
                       if (val.length < 6) {
-                        return 'Password must be at least 6 characters';
+                        return context.tr('password_min6_error');
                       }
                       return null;
                     },
@@ -346,33 +366,39 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          SizedBox(
-                            width: 24,
-                            height: 24,
-                            child: Checkbox(
-                              value: _rememberMe,
-                              activeColor: AppColors.primary,
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
-                              onChanged: (val) => setState(() => _rememberMe = val ?? true),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 24,
+                              height: 24,
+                              child: Checkbox(
+                                value: _rememberMe,
+                                activeColor: AppColors.primary,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+                                onChanged: (val) => setState(() => _rememberMe = val ?? true),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Remember me',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                context.tr('remember_me'),
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
+                      const SizedBox(width: 8),
                       GestureDetector(
                         onTap: _showForgotPasswordDialog,
-                        child: const Text(
-                          'Forgot Password?',
-                          style: TextStyle(
+                        child: Text(
+                          context.tr('forgot_password'),
+                          style: const TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: AppColors.primary,
@@ -409,9 +435,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                   color: Colors.white,
                                 ),
                               )
-                            : const Text(
-                                'Sign In',
-                                style: TextStyle(
+                            : Text(
+                                context.tr('sign_in'),
+                                style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
@@ -434,7 +460,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: Text(
-                          'OR',
+                          context.tr('or_upper'),
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
@@ -460,28 +486,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         color: isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1),
                       ),
                     ),
-                    icon: Image.asset(
-                      'assets/icons/google.png',
-                      width: 20,
-                      height: 20,
-                      errorBuilder: (_, __, ___) => const Icon(Icons.g_mobiledata, size: 24),
-                    ),
+                    icon: _isGoogleLoading
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Image.asset(
+                            'assets/icons/google.png',
+                            width: 20,
+                            height: 20,
+                            errorBuilder: (_, __, ___) => const Icon(Icons.g_mobiledata, size: 24),
+                          ),
                     label: Text(
-                      'Continue with Google',
+                      _isGoogleLoading
+                          ? context.tr('signing_in_google')
+                          : context.tr('continue_with_google'),
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                         color: isDark ? Colors.white : const Color(0xFF1E293B),
                       ),
                     ),
-                    onPressed: () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Google Sign-In is configured via Enterprise SSO or school accounts.'),
-                          behavior: SnackBarBehavior.floating,
-                        ),
-                      );
-                    },
+                    onPressed: _isGoogleLoading ? null : _handleGoogleSignIn,
                   ),
                   const SizedBox(height: 28),
 
@@ -489,11 +516,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(
-                        "Don't have an account? ",
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                      Flexible(
+                        child: Text(
+                          context.tr('no_account_question'),
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: isDark ? Colors.grey.shade400 : Colors.grey.shade600,
+                          ),
                         ),
                       ),
                       GestureDetector(
@@ -503,9 +533,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                             MaterialPageRoute(builder: (_) => const RegisterScreen()),
                           );
                         },
-                        child: const Text(
-                          'Register Now',
-                          style: TextStyle(
+                        child: Text(
+                          context.tr('register_now'),
+                          style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
                             color: AppColors.primary,
@@ -519,17 +549,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   // Subtle Server Connection Indicator & Auto-Reconnect
                   GestureDetector(
                     onTap: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      final onlineMsg = context.tr('connected_server_msg');
                       await _checkServerConnection();
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(_isServerConnected
-                                ? 'Connected to SmartLearn Server'
-                                : 'Searching for local server on Wi-Fi...'),
-                            duration: const Duration(seconds: 2),
+                      if (!mounted) return;
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            _isServerConnected
+                                ? onlineMsg
+                                : 'Backend unreachable (${ApiClient.origin}). Ensure FastAPI runs on 0.0.0.0:8000, phone & PC share Wi-Fi, or connect via USB.',
                           ),
-                        );
-                      }
+                          duration: const Duration(seconds: 4),
+                        ),
+                      );
                     },
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
@@ -553,8 +586,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           const SizedBox(width: 8),
                           Text(
                             _isServerConnected
-                                ? 'Server Online'
-                                : 'Connecting to Server...',
+                                ? context.tr('server_online')
+                                : context.tr('connecting_server'),
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w500,
@@ -571,6 +604,214 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+
+class _ForgotPasswordDialog extends ConsumerStatefulWidget {
+  final String initialEmail;
+  final void Function(String message) onPasswordUpdated;
+
+  const _ForgotPasswordDialog({
+    required this.initialEmail,
+    required this.onPasswordUpdated,
+  });
+
+  @override
+  ConsumerState<_ForgotPasswordDialog> createState() => _ForgotPasswordDialogState();
+}
+
+class _ForgotPasswordDialogState extends ConsumerState<_ForgotPasswordDialog> {
+  late final TextEditingController _emailCtrl;
+  final TextEditingController _codeCtrl = TextEditingController();
+  final TextEditingController _newPwdCtrl = TextEditingController();
+  final TextEditingController _confirmPwdCtrl = TextEditingController();
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+
+  bool _codeSent = false;
+  bool _isBusy = false;
+  String? _dialogError;
+  String? _dialogSuccess;
+
+  @override
+  void initState() {
+    super.initState();
+    _emailCtrl = TextEditingController(text: widget.initialEmail);
+  }
+
+  @override
+  void dispose() {
+    _emailCtrl.dispose();
+    _codeCtrl.dispose();
+    _newPwdCtrl.dispose();
+    _confirmPwdCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _isBusy = true;
+      _dialogError = null;
+    });
+    try {
+      final flowRepo = ref.read(authFlowRepositoryProvider);
+      if (!_codeSent) {
+        final msg = await flowRepo.requestPasswordReset(_emailCtrl.text.trim());
+        if (!mounted) return;
+        setState(() {
+          _isBusy = false;
+          _codeSent = true;
+          _dialogSuccess = msg;
+        });
+      } else {
+        final msg = await flowRepo.confirmPasswordReset(
+          email: _emailCtrl.text.trim(),
+          code: _codeCtrl.text.trim(),
+          newPassword: _newPwdCtrl.text,
+          confirmPassword: _confirmPwdCtrl.text,
+        );
+        if (!mounted) return;
+        Navigator.pop(context);
+        widget.onPasswordUpdated(msg);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isBusy = false;
+        _dialogError = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return AlertDialog(
+      backgroundColor: isDark ? const Color(0xFF1E293B) : Colors.white,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: Row(
+        children: [
+          const Icon(Icons.lock_reset, color: AppColors.primary),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              context.tr('reset_password'),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+      content: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                _codeSent
+                    ? context.tr('reset_code_sent_desc')
+                    : context.tr('reset_email_desc'),
+                style: const TextStyle(fontSize: 13, height: 1.4),
+              ),
+              if (_dialogError != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _dialogError!,
+                  style: const TextStyle(color: Colors.redAccent, fontSize: 12.5),
+                ),
+              ],
+              if (_dialogSuccess != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _dialogSuccess!,
+                  style: const TextStyle(color: Colors.green, fontSize: 12.5),
+                ),
+              ],
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: _emailCtrl,
+                enabled: !_codeSent,
+                keyboardType: TextInputType.emailAddress,
+                decoration: InputDecoration(
+                  labelText: context.tr('email_address'),
+                  prefixIcon: const Icon(Icons.email_outlined),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+                validator: (v) {
+                  final trimmed = (v ?? '').trim();
+                  if (!RegExp(r'^[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$')
+                      .hasMatch(trimmed)) {
+                    return context.tr('enter_valid_email_error');
+                  }
+                  return null;
+                },
+              ),
+              if (_codeSent) ...[
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _codeCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: context.tr('reset_code_label'),
+                    prefixIcon: const Icon(Icons.pin_outlined),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  validator: (v) =>
+                      (v == null || v.trim().length < 4) ? context.tr('enter_reset_code_error') : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _newPwdCtrl,
+                  obscureText: true,
+                  decoration: InputDecoration(
+                    labelText: context.tr('new_password_min8_label'),
+                    prefixIcon: const Icon(Icons.lock_outline),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  validator: (v) =>
+                      (v == null || v.length < 8) ? context.tr('min8_required_error') : null,
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  controller: _confirmPwdCtrl,
+                  obscureText: true,
+                  decoration: InputDecoration(
+                    labelText: context.tr('confirm_new_password'),
+                    prefixIcon: const Icon(Icons.check_circle_outline),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  validator: (v) =>
+                      v != _newPwdCtrl.text ? context.tr('passwords_no_match') : null,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isBusy ? null : () => Navigator.pop(context),
+          child: Text(context.tr('cancel')),
+        ),
+        ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          onPressed: _isBusy ? null : _submit,
+          child: _isBusy
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                )
+              : Text(_codeSent ? context.tr('update_password') : context.tr('send_reset_code')),
+        ),
+      ],
     );
   }
 }

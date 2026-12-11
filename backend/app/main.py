@@ -7,16 +7,31 @@ from app.core.config import settings
 from app.api.v1.api import api_router
 from app.database.session import engine, Base, SessionLocal
 from app.database.init_db import init_db
-from app.services.curriculum_seed import seed_ethiopian_curriculum
+from app.database.migrate_profile import ensure_profile_schema
+from app.database.migrate_messaging import ensure_messaging_schema
+from app.database.migrate_platform import ensure_platform_schema
+from app.services.curriculum_seed import seed_ethiopian_curriculum, sync_ethiopian_curriculum_catalog
+from app.services.library_app_seed import seed_educational_apps_catalog
+from app.services.library_seed import seed_hierarchical_library
+from app.services.video_seed import seed_video_library
+from app.services.academic_seed import seed_academic_defaults
 import app.models  # Register all models with Base.metadata
 
-# Create tables and seed default users automatically on startup
+# Create tables, migrate schema safely, and seed default users on startup
 try:
     Base.metadata.create_all(bind=engine)
+    ensure_profile_schema(engine)
+    ensure_messaging_schema(engine)
+    ensure_platform_schema(engine)
     db = SessionLocal()
     try:
         init_db(db)
         seed_ethiopian_curriculum(db)
+        seed_hierarchical_library(db)
+        seed_educational_apps_catalog(db)
+        seed_video_library(db)
+        sync_ethiopian_curriculum_catalog(db)
+        seed_academic_defaults(db)
     finally:
         db.close()
 except Exception as e:

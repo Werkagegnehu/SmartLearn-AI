@@ -110,34 +110,68 @@ class AppearanceSettings {
     final borderColor = isDark
         ? (isAmoledBlack ? const Color(0xFF262626) : const Color(0xFF334155))
         : const Color(0xFFE2E8F0);
+    final textPrimary = isDark ? Colors.white : const Color(0xFF0F172A);
+    final textMuted = isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+
+    final colorScheme = ColorScheme.fromSeed(
+      seedColor: primary,
+      brightness: brightness,
+      primary: primary,
+      secondary: secondary,
+      surface: surfaceColor,
+      onSurface: textPrimary,
+      surfaceContainerHighest: isDark
+          ? (isAmoledBlack ? const Color(0xFF171717) : const Color(0xFF334155))
+          : const Color(0xFFF1F5F9),
+    );
 
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
       scaffoldBackgroundColor: bgColor,
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: primary,
-        brightness: brightness,
-        primary: isDark ? primary : primary,
-        secondary: secondary,
-        surface: surfaceColor,
-        surfaceContainerHighest: isDark
-            ? (isAmoledBlack ? const Color(0xFF171717) : const Color(0xFF334155))
-            : const Color(0xFFF1F5F9),
+      dividerColor: borderColor,
+      colorScheme: colorScheme,
+      textTheme: _getTextTheme(brightness).apply(
+        bodyColor: textPrimary,
+        displayColor: textPrimary,
       ),
-      textTheme: _getTextTheme(brightness),
+      iconTheme: IconThemeData(color: textPrimary),
+      dividerTheme: DividerThemeData(color: borderColor, thickness: 1),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: surfaceColor,
+        surfaceTintColor: Colors.transparent,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: surfaceColor,
+        surfaceTintColor: Colors.transparent,
+        titleTextStyle: TextStyle(color: textPrimary, fontSize: 18, fontWeight: FontWeight.w700),
+        contentTextStyle: TextStyle(color: textMuted, fontSize: 14),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+        selectedColor: primary.withValues(alpha: isDark ? 0.28 : 0.16),
+        labelStyle: TextStyle(color: textPrimary, fontSize: 12.5, fontWeight: FontWeight.w600),
+        side: BorderSide(color: borderColor),
+      ),
+      listTileTheme: ListTileThemeData(
+        textColor: textPrimary,
+        iconColor: textMuted,
+      ),
       appBarTheme: AppBarTheme(
         centerTitle: true,
         elevation: 0,
         scrolledUnderElevation: 0,
-        backgroundColor: bgColor,
+        backgroundColor: isDark ? bgColor : Colors.white,
         surfaceTintColor: Colors.transparent,
         titleTextStyle: TextStyle(
-          color: isDark ? Colors.white : Colors.black87,
+          color: textPrimary,
           fontSize: 18,
           fontWeight: FontWeight.w700,
         ),
-        iconTheme: IconThemeData(color: isDark ? Colors.white : Colors.black87),
+        iconTheme: IconThemeData(color: textPrimary),
       ),
       cardTheme: CardThemeData(
         elevation: 0,
@@ -150,7 +184,7 @@ class AppearanceSettings {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: surfaceColor,
+        fillColor: isDark ? surfaceColor : const Color(0xFFF8FAFC),
         contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(cardRadius * 0.8),

@@ -7,18 +7,67 @@ final aiRepositoryProvider = Provider<AiRepository>((ref) {
   return AiRepository(apiClient);
 });
 
+class AiAttachmentModel {
+  final int id;
+  final String originalFilename;
+  final String mimeType;
+  final int fileSize;
+  final String attachmentType; // "image" or "document"
+  final String extractionStatus;
+  final String? extractedText;
+  final DateTime? createdAt;
+
+  AiAttachmentModel({
+    required this.id,
+    required this.originalFilename,
+    required this.mimeType,
+    required this.fileSize,
+    required this.attachmentType,
+    required this.extractionStatus,
+    this.extractedText,
+    this.createdAt,
+  });
+
+  factory AiAttachmentModel.fromJson(Map<String, dynamic> json) {
+    return AiAttachmentModel(
+      id: json['id'] ?? 0,
+      originalFilename: json['original_filename'] ?? 'file',
+      mimeType: json['mime_type'] ?? '',
+      fileSize: json['file_size'] ?? 0,
+      attachmentType: json['attachment_type'] ?? 'document',
+      extractionStatus: json['extraction_status'] ?? 'pending',
+      extractedText: json['extracted_text'],
+      createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at']) : null,
+    );
+  }
+
+  String get formattedSize {
+    if (fileSize < 1024) return '$fileSize B';
+    if (fileSize < 1024 * 1024) return '${(fileSize / 1024).toStringAsFixed(1)} KB';
+    return '${(fileSize / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+}
+
 class AiMessageModel {
   final int id;
   final String role;
   final String content;
+  final List<AiAttachmentModel> attachments;
 
-  AiMessageModel({required this.id, required this.role, required this.content});
+  AiMessageModel({
+    required this.id,
+    required this.role,
+    required this.content,
+    this.attachments = const [],
+  });
 
   factory AiMessageModel.fromJson(Map<String, dynamic> json) {
+    var rawAtts = json['attachments'] as List? ?? [];
     return AiMessageModel(
       id: json['id'] ?? 0,
       role: json['role'],
       content: json['content'],
+      attachments: rawAtts.map((a) => AiAttachmentModel.fromJson(a)).toList(),
     );
   }
 }
@@ -65,11 +114,65 @@ class AiRepository {
     }
   }
 
+  Future<AiAttachmentModel> uploadAttachment({
+    required String filePath,
+    required String fileName,
+    int? conversationId,
+    void Function(int, int)? onSendProgress,
+  }) async {
+    try {
+      final formData = FormData.fromMap({
+        'file': await MultipartFile.fromFile(filePath, filename: fileName),
+        if (conversationId != null) 'conversation_id': conversationId,
+      });
+
+      final response = await _apiClient.dio.post(
+        '/ai/attachments/upload',
+        data: formData,
+        onSendProgress: onSendProgress,
+      );
+      return AiAttachmentModel.fromJson(response.data);
+    } on DioException catch (e) {
+      final errorData = e.response?.data;
+      String errorMessage = 'Upload failed. Please try again.';
+      if (errorData is Map && errorData.containsKey('detail')) {
+        errorMessage = errorData['detail'].toString();
+      } else if (e.message != null && e.message!.isNotEmpty) {
+        errorMessage = e.message!;
+      }
+      throw Exception(errorMessage);
+    }
+  }
+
+  Future<void> deleteAttachment(int id) async {
+    try {
+      await _apiClient.dio.delete('/ai/attachments/$id');
+    } on DioException catch (e) {
+      final errorData = e.response?.data;
+      String errorMessage = 'Failed to delete attachment.';
+      if (errorData is Map && errorData.containsKey('detail')) {
+        errorMessage = errorData['detail'].toString();
+      }
+      throw Exception(errorMessage);
+    }
+  }
+
+  Future<List<AiAttachmentModel>> getConversationAttachments(int conversationId) async {
+    try {
+      final response = await _apiClient.dio.get('/ai/conversations/$conversationId/attachments');
+      final List data = response.data;
+      return data.map((a) => AiAttachmentModel.fromJson(a)).toList();
+    } on DioException catch (_) {
+      return [];
+    }
+  }
+
   Future<AiMessageModel> sendMessage({
     int? conversationId,
     required String message,
     required String provider,
     required String model,
+    List<int>? attachmentIds,
   }) async {
     try {
       final response = await _apiClient.dio.post('/ai/chat', data: {
@@ -77,16 +180,19 @@ class AiRepository {
         'message': message,
         'provider': provider,
         'model': model,
+        if (attachmentIds != null && attachmentIds.isNotEmpty)
+          'attachment_ids': attachmentIds,
       });
       return AiMessageModel.fromJson(response.data['message']);
-    } on DioException catch (_) {
-      // Mock Response for fallback
-      await Future.delayed(const Duration(seconds: 1));
-      return AiMessageModel(
-        id: DateTime.now().millisecondsSinceEpoch,
-        role: 'assistant',
-        content: 'This is a mock fallback response generated locally because the server is unreachable. You said: "$message"',
-      );
+    } on DioException catch (e) {
+      final errorData = e.response?.data;
+      String errorMessage = 'Server unreachable. Please verify backend is running.';
+      if (errorData is Map && errorData.containsKey('detail')) {
+        errorMessage = errorData['detail'].toString();
+      } else if (e.message != null && e.message!.isNotEmpty) {
+        errorMessage = e.message!;
+      }
+      throw Exception(errorMessage);
     }
   }
 }

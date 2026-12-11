@@ -6,6 +6,179 @@ final aiConversationsProvider = FutureProvider<List<AiConversationModel>>((ref) 
   return repo.getConversations();
 });
 
+enum AttachmentUploadStatus { pending, uploading, uploaded, error }
+
+class StagedAttachment {
+  final String id;
+  final String localPath;
+  final String fileName;
+  final int fileSize;
+  final bool isImage;
+  final AttachmentUploadStatus status;
+  final double progress;
+  final AiAttachmentModel? uploadedModel;
+  final String? errorMessage;
+
+  StagedAttachment({
+    required this.id,
+    required this.localPath,
+    required this.fileName,
+    required this.fileSize,
+    required this.isImage,
+    this.status = AttachmentUploadStatus.pending,
+    this.progress = 0.0,
+    this.uploadedModel,
+    this.errorMessage,
+  });
+
+  StagedAttachment copyWith({
+    AttachmentUploadStatus? status,
+    double? progress,
+    AiAttachmentModel? uploadedModel,
+    String? errorMessage,
+  }) {
+    return StagedAttachment(
+      id: id,
+      localPath: localPath,
+      fileName: fileName,
+      fileSize: fileSize,
+      isImage: isImage,
+      status: status ?? this.status,
+      progress: progress ?? this.progress,
+      uploadedModel: uploadedModel ?? this.uploadedModel,
+      errorMessage: errorMessage ?? this.errorMessage,
+    );
+  }
+
+  String get formattedSize {
+    if (fileSize < 1024) return '$fileSize B';
+    if (fileSize < 1024 * 1024) return '${(fileSize / 1024).toStringAsFixed(1)} KB';
+    return '${(fileSize / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+}
+
+class StagedAttachmentsNotifier extends StateNotifier<List<StagedAttachment>> {
+  final AiRepository _repository;
+
+  StagedAttachmentsNotifier(this._repository) : super([]);
+
+  bool get isUploading => state.any((a) => a.status == AttachmentUploadStatus.uploading);
+
+  List<int> get uploadedIds => state
+      .where((a) => a.status == AttachmentUploadStatus.uploaded && a.uploadedModel != null)
+      .map((a) => a.uploadedModel!.id)
+      .toList();
+
+  List<AiAttachmentModel> get uploadedModels => state
+      .where((a) => a.status == AttachmentUploadStatus.uploaded && a.uploadedModel != null)
+      .map((a) => a.uploadedModel!)
+      .toList();
+
+  Future<void> addAndUploadFile({
+    required String filePath,
+    required String fileName,
+    required int fileSize,
+    required bool isImage,
+    int? conversationId,
+  }) async {
+    // Check 20 MB max limit
+    if (fileSize > 20 * 1024 * 1024) {
+      final staged = StagedAttachment(
+        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        localPath: filePath,
+        fileName: fileName,
+        fileSize: fileSize,
+        isImage: isImage,
+        status: AttachmentUploadStatus.error,
+        errorMessage: 'File exceeds 20 MB limit.',
+      );
+      state = [...state, staged];
+      return;
+    }
+
+    final stagedId = DateTime.now().microsecondsSinceEpoch.toString();
+    final staged = StagedAttachment(
+      id: stagedId,
+      localPath: filePath,
+      fileName: fileName,
+      fileSize: fileSize,
+      isImage: isImage,
+      status: AttachmentUploadStatus.uploading,
+      progress: 0.1,
+    );
+    state = [...state, staged];
+
+    try {
+      final uploaded = await _repository.uploadAttachment(
+        filePath: filePath,
+        fileName: fileName,
+        conversationId: conversationId,
+        onSendProgress: (sent, total) {
+          if (total > 0) {
+            final frac = (sent / total).clamp(0.0, 0.95);
+            _updateProgress(stagedId, frac);
+          }
+        },
+      );
+
+      state = [
+        for (final item in state)
+          if (item.id == stagedId)
+            item.copyWith(
+              status: AttachmentUploadStatus.uploaded,
+              progress: 1.0,
+              uploadedModel: uploaded,
+            )
+          else
+            item
+      ];
+    } catch (e) {
+      final err = e.toString().replaceFirst('Exception: ', '');
+      state = [
+        for (final item in state)
+          if (item.id == stagedId)
+            item.copyWith(
+              status: AttachmentUploadStatus.error,
+              errorMessage: err,
+            )
+          else
+            item
+      ];
+    }
+  }
+
+  void _updateProgress(String stagedId, double progress) {
+    state = [
+      for (final item in state)
+        if (item.id == stagedId) item.copyWith(progress: progress) else item
+    ];
+  }
+
+  Future<void> removeAttachment(int index) async {
+    if (index >= 0 && index < state.length) {
+      final item = state[index];
+      if (item.uploadedModel != null) {
+        try {
+          await _repository.deleteAttachment(item.uploadedModel!.id);
+        } catch (_) {}
+      }
+      final updated = List<StagedAttachment>.from(state);
+      updated.removeAt(index);
+      state = updated;
+    }
+  }
+
+  void clear() {
+    state = [];
+  }
+}
+
+final stagedAttachmentsProvider =
+    StateNotifierProvider<StagedAttachmentsNotifier, List<StagedAttachment>>((ref) {
+  final repo = ref.watch(aiRepositoryProvider);
+  return StagedAttachmentsNotifier(repo);
+});
+
 class ChatStateNotifier extends StateNotifier<List<AiMessageModel>> {
   final AiRepository _repository;
   int? _conversationId;
@@ -17,12 +190,19 @@ class ChatStateNotifier extends StateNotifier<List<AiMessageModel>> {
     _conversationId = id;
   }
 
-  Future<void> sendMessage(String text, String provider, String model) async {
+  Future<void> sendMessage({
+    required String text,
+    required String provider,
+    required String model,
+    List<AiAttachmentModel>? attachments,
+  }) async {
+    final attached = attachments ?? [];
     // 1. Optimistic User Message
     final userMsg = AiMessageModel(
       id: DateTime.now().millisecondsSinceEpoch,
       role: 'user',
       content: text,
+      attachments: attached,
     );
     state = [...state, userMsg];
 
@@ -32,17 +212,27 @@ class ChatStateNotifier extends StateNotifier<List<AiMessageModel>> {
         message: text,
         provider: provider,
         model: model,
+        attachmentIds: attached.map((a) => a.id).toList(),
       );
       state = [...state, aiResponse];
     } catch (e) {
-      // Resilient Intelligent Fallback in case of network glitch or offline
-      final fallbackReply = _generateFallbackResponse(text, provider, model);
-      final fallbackMsg = AiMessageModel(
-        id: DateTime.now().millisecondsSinceEpoch + 1,
-        role: 'assistant',
-        content: fallbackReply,
-      );
-      state = [...state, fallbackMsg];
+      if (provider == 'mock') {
+        final fallbackReply = _generateFallbackResponse(text, provider, model);
+        final fallbackMsg = AiMessageModel(
+          id: DateTime.now().millisecondsSinceEpoch + 1,
+          role: 'assistant',
+          content: fallbackReply,
+        );
+        state = [...state, fallbackMsg];
+      } else {
+        final errorText = e.toString().replaceFirst('Exception: ', '');
+        final errorMsg = AiMessageModel(
+          id: DateTime.now().millisecondsSinceEpoch + 1,
+          role: 'assistant',
+          content: '⚠️ **AI Tutor Service Error**:\n\n$errorText\n\n*Please ensure the backend is running and OpenRouter is properly configured.*',
+        );
+        state = [...state, errorMsg];
+      }
     }
   }
 

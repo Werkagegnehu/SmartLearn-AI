@@ -30,10 +30,19 @@ dependencies:
   flutter_markdown: ^0.7.3
   percent_indicator: ^4.2.3
   youtube_player_iframe: ^5.1.2
+  webview_flutter: ^4.10.0
+  webview_flutter_android: ^4.10.0
+  video_player: ^2.9.2
   confetti: ^0.7.0
   shimmer: ^3.0.0
   gap: ^3.0.1
-
+  file_picker: ^8.1.7
+  image_picker: ^1.1.2
+  google_sign_in: ^7.2.0
+  qr_flutter: ^4.1.0
+  flutter_webrtc: ^1.7.0
+  permission_handler: 12.0.1
+  pdfx: ^2.11.1
 dev_dependencies:
   flutter_test:
     sdk: flutter

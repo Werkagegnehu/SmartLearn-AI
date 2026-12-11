@@ -59,6 +59,12 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>SmartLearn AI uses the camera for authorized teacher-student video classes and capturing study attachments.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>SmartLearn AI uses the microphone for authorized voice and video class sessions.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>SmartLearn AI accesses your photo library when attaching images or uploading your profile photo.</string>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>

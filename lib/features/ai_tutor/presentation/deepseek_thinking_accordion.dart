@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:smartlearn_ai/core/constants/app_colors.dart';
+import 'package:smartlearn_ai/core/localization/app_localizations.dart';
 
 class DeepSeekThinkingAccordion extends StatefulWidget {
   final String content;
@@ -80,10 +81,10 @@ class _DeepSeekThinkingAccordionState extends State<DeepSeekThinkingAccordion> {
                     child: const Icon(Icons.psychology, size: 16, color: AppColors.primary),
                   ),
                   const SizedBox(width: 8),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'DeepSeek R1 Thinking Process (Chain of Thought)',
-                      style: TextStyle(
+                      context.tr('deepseek_thinking_title'),
+                      style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
                         color: AppColors.primary,
@@ -153,15 +154,15 @@ class _DeepSeekThinkingAccordionState extends State<DeepSeekThinkingAccordion> {
               onTap: () {
                 Clipboard.setData(ClipboardData(text: widget.content));
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Response copied to clipboard')),
+                  SnackBar(content: Text(context.tr('response_copied'))),
                 );
               },
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.copy, size: 13, color: Colors.grey),
-                  SizedBox(width: 4),
-                  Text('Copy', style: TextStyle(color: Colors.grey, fontSize: 11)),
+                  const Icon(Icons.copy, size: 13, color: Colors.grey),
+                  const SizedBox(width: 4),
+                  Text(context.tr('copy_word'), style: const TextStyle(color: Colors.grey, fontSize: 11)),
                 ],
               ),
             ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:smartlearn_ai/core/localization/app_localizations.dart';
 import 'package:smartlearn_ai/core/theme/app_theme.dart';
 import 'package:smartlearn_ai/core/constants/app_colors.dart';
 import 'package:smartlearn_ai/core/widgets/app_logo.dart';
@@ -159,7 +160,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Intelligent Ethiopian Academic Platform',
+                        context.tr('splash_subtitle'),
+                        textAlign: TextAlign.center,
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.8),
                           fontSize: 13,
@@ -188,7 +190,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen> with SingleTickerPr
               right: 0,
               child: Center(
                 child: Text(
-                  'Powered by Ethiopian Academic Curriculum & Real AI',
+                  context.tr('splash_footer'),
+                  textAlign: TextAlign.center,
                   style: TextStyle(
                     color: Colors.white.withValues(alpha: 0.5),
                     fontSize: 11,

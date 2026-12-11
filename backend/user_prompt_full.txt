@@ -1,0 +1,534 @@
+<USER_REQUEST>
+
+PROJECT: SmartLearn AI
+FEATURE: AI TUTOR FILE AND IMAGE ATTACHMENTS
+PLATFORM: Flutter Android + Existing FastAPI Backend + PostgreSQL
+AI PROVIDER: Existing OpenRouter Integration
+
+MAIN TASK:
+Upgrade my existing AI Tutor chat input by implementing fully functional file attachment, image upload, camera capture, and AI analysis.
+
+IMPORTANT DESIGN RULE:
+Use my selected AI Tutor screenshot as the exact UI reference.
+
+DO NOT redesign the existing AI Tutor page.
+DO NOT change its colors, layout, tabs, model selector, study cards, prompts, or bottom navigation.
+DO NOT remove or replace existing functionality.
+
+ONLY improve the chat input area by adding:
+1. Attach File button.
+2. Choose Image button.
+3. Camera capture option.
+4. Attachment preview and upload functionality.
+
+==================================================
+1. CHAT INPUT DESIGN
+==================================================
+
+Keep the existing chat input design.
+
+Left side:
+- Paperclip icon: Attach File.
+- Image icon: Choose Image.
+
+Center:
+- Existing message input field.
+
+Right side:
+- Existing purple Send button.
+
+Use the same:
+- Dark navy background.
+- Purple and electric blue highlights.
+- Rounded buttons.
+- Neon glow effects.
+- Existing spacing and styling.
+
+Make the two attachment buttons visually clear and easy to tap.
+
+Do not make the input area excessively large.
+
+==================================================
+2. ATTACH FILE FUNCTIONALITY
+==================================================
+
+When the student taps the paperclip icon, open a professional bottom sheet.
+
+Options:
+
+- Browse Files
+- Recent Files
+- Cancel
+
+Allow students to select supported file formats:
+
+Documents:
+- PDF
+- DOC
+- DOCX
+- TXT
+- RTF
+
+Presentations:
+- PPT
+- PPTX
+
+Spreadsheets:
+- XLS
+- XLSX
+- CSV
+
+For every selected file show:
+- File name.
+- File extension.
+- File size.
+- File type icon.
+- Upload status.
+- Remove attachment button.
+
+Allow multiple file selection when supported.
+
+Validate:
+- File extension.
+- MIME type.
+- File size.
+- Empty or corrupted files.
+
+Set configurable upload limits, with a sensible default of 20 MB per file.
+
+Display a helpful message when a file is unsupported or too large.
+
+==================================================
+3. IMAGE UPLOAD FUNCTIONALITY
+==================================================
+
+When the student taps the image icon, open an image selection bottom sheet.
+
+Options:
+
+1. Choose from Gallery.
+2. Take a Photo.
+3. Cancel.
+
+GALLERY:
+- Open the phone gallery.
+- Allow selecting one or multiple images.
+- Display image thumbnails.
+- Allow image removal before sending.
+
+CAMERA:
+- Open the phone camera.
+- Capture a photo.
+- Show a preview.
+- Allow retaking or accepting the photo.
+
+Support common image formats:
+- JPG
+- JPEG
+- PNG
+- WEBP
+
+Use appropriate Android permissions and modern Android photo-picker APIs where possible.
+
+Do not request unnecessary permissions.
+
+==================================================
+4. ATTACHMENT PREVIEW
+==================================================
+
+Before sending, show selected attachments above the message input.
+
+For images:
+- Show small thumbnails.
+- Show image name.
+- Show remove button.
+
+For documents:
+- Show document icon.
+- Show file name.
+- Show file size.
+- Show remove button.
+
+Allow users to:
+- Add more attachments.
+- Remove individual attachments.
+- Cancel all attachments.
+- Write a question before sending.
+
+Example:
+
+[PDF: Mathematics_Chapter_2.pdf ×]
+[Image: Exercise_Question.jpg ×]
+
+"What is the solution to question 5?"
+
+[Attach] [Image] [Message input] [Send]
+
+Keep this interface compact and professional.
+
+==================================================
+5. SEND FILES TO THE AI TUTOR
+==================================================
+
+This is the most important requirement.
+
+When the student sends a message with attachments:
+
+- Send the message text.
+- Send the actual file data.
+- Send image data.
+- Preserve the selected AI model.
+- Preserve the conversation ID.
+- Associate attachments with the correct student and conversation.
+
+Do not send only the file name or local file path.
+
+Use multipart/form-data or an appropriate secure upload strategy.
+
+The backend must receive the real uploaded content.
+
+The AI must understand the attachment and answer the student's question about it.
+
+==================================================
+6. DOCUMENT ANALYSIS
+==================================================
+
+Implement document text extraction on the backend.
+
+PDF:
+- Extract text from PDF files.
+- Support multi-page documents.
+- Preserve page numbers when possible.
+
+DOCX:
+- Extract paragraphs and useful document structure.
+
+PPTX:
+- Extract slide text and slide numbers.
+
+TXT:
+- Read text safely.
+
+CSV and spreadsheets:
+- Extract structured rows and columns.
+- Preserve useful table information.
+
+For scanned PDFs and image-based documents:
+- Detect when text extraction produces no useful content.
+- Support OCR where practical.
+- Return a clear message if OCR is unavailable.
+
+Do not pretend an unreadable document was successfully analyzed.
+
+For large documents:
+- Use chunking.
+- Retrieve relevant sections.
+- Avoid sending an entire large document into the model context.
+
+==================================================
+7. IMAGE UNDERSTANDING
+==================================================
+
+Connect image attachments to the existing OpenRouter AI integration.
+
+The AI should be able to:
+
+- Read questions from photos.
+- Explain diagrams.
+- Solve mathematics from images.
+- Interpret physics problems.
+- Explain chemistry equations.
+- Analyze biology diagrams.
+- Read handwritten text when supported.
+- Explain educational screenshots.
+- Extract relevant text from textbook photographs.
+
+Use a model that actually supports image input.
+
+Check the selected OpenRouter model's capabilities before sending image content.
+
+If the selected model does not support images:
+- Display a clear explanation.
+- Offer a compatible model if available.
+- Do not silently return a fake answer.
+
+==================================================
+8. AI TUTOR RESPONSE BEHAVIOR
+==================================================
+
+When a student uploads a file, the AI should understand the context.
+
+Examples:
+
+PDF:
+Student uploads a Grade 10 Mathematics PDF.
+
+Question:
+"Explain Unit 2 in simple English."
+
+Expected behavior:
+- Read relevant PDF content.
+- Identify Unit 2.
+- Explain using the uploaded material.
+- Include examples.
+- Mention page numbers when available.
+
+IMAGE:
+Student uploads a mathematics exercise photograph.
+
+Question:
+"Solve question number 3 step by step."
+
+Expected behavior:
+- Identify question 3.
+- Read the mathematical problem.
+- Solve it.
+- Explain each step.
+- Show the final answer.
+
+IMAGE:
+Student uploads a biology diagram.
+
+Question:
+"Explain this diagram."
+
+Expected behavior:
+- Identify visible components.
+- Explain their functions.
+- Use simple academic language.
+
+IMPORTANT:
+Prioritize uploaded learning materials when answering questions about them.
+Clearly distinguish information from the uploaded source and additional explanations.
+
+==================================================
+9. BACKEND IMPLEMENTATION
+==================================================
+
+First inspect my existing backend.
+
+Project:
+C:\project\smartlearn_ai\backend
+
+Inspect:
+- Existing AI chat endpoint.
+- Existing AI provider factory.
+- OpenRouter integration.
+- Existing conversation models.
+- Existing message models.
+- Authentication.
+- File storage architecture.
+- Existing database migrations.
+
+Reuse existing code whenever possible.
+
+Implement secure upload endpoints and services only where needed.
+
+Suggested endpoints:
+
+POST /api/v1/ai/attachments/upload
+POST /api/v1/ai/chat
+GET /api/v1/ai/conversations/{id}/attachments
+DELETE /api/v1/ai/attachments/{id}
+
+Adjust endpoint names to match existing architecture.
+
+Requirements:
+- Authenticate every upload.
+- Validate actual file contents and MIME types.
+- Restrict file sizes.
+- Generate safe unique storage names.
+- Never trust client-provided filenames.
+- Prevent path traversal.
+- Verify conversation ownership.
+- Associate attachment metadata with the correct student.
+- Prevent unauthorized access to files.
+- Add safe error handling.
+
+Store file metadata in PostgreSQL.
+
+Store actual file contents using secure file storage or object storage, not directly inside ordinary database columns unless the existing architecture requires it.
+
+Do not expose private file paths or public unrestricted upload URLs.
+
+==================================================
+10. DATABASE
+==================================================
+
+Inspect existing models before creating anything.
+
+If attachment storage models do not exist, add an appropriate model.
+
+Suggested fields:
+
+- id
+- student_id
+- conversation_id
+- original_filename
+- stored_filename
+- mime_type
+- file_size
+- storage_location
+- attachment_type
+- extraction_status
+- extracted_text_reference
+- created_at
+
+Use proper relationships, foreign keys, indexes, and migrations.
+
+Do not duplicate existing tables.
+
+Do not delete existing conversation or message records.
+
+==================================================
+11. FLUTTER IMPLEMENTATION
+==================================================
+
+Inspect the existing Flutter architecture.
+
+Implement reusable services and widgets.
+
+Suggested packages, after checking compatibility:
+
+- file_picker
+- image_picker
+- dio
+- path
+- mime
+
+Use the existing Dio API client and authentication mechanism.
+
+Implement:
+- Attachment picker service.
+- Image picker service.
+- Camera service.
+- Attachment preview widget.
+- Upload service.
+- Upload progress.
+- Error handling.
+- Attachment state management.
+
+Handle:
+- Android permissions.
+- App lifecycle.
+- Network interruption.
+- Upload cancellation.
+- Retry after failure.
+- Duplicate attachments.
+- Large files.
+- Unsupported formats.
+
+Never put OpenRouter API keys in Flutter.
+
+==================================================
+12. CHAT EXPERIENCE
+==================================================
+
+Make the complete experience smooth.
+
+When uploading:
+- Show progress.
+- Show uploading status.
+- Disable duplicate sends when appropriate.
+
+When sending:
+- Display the user's text and attachments in the chat history.
+- Show image thumbnails or document cards.
+- Display the AI response below.
+
+When upload fails:
+- Show the reason.
+- Allow retry.
+- Allow removal.
+
+When the AI cannot read a file:
+- Explain the problem.
+- Do not fabricate extracted content.
+
+Save attachment references with the conversation so students can revisit their previous chats.
+
+==================================================
+13. SECURITY AND PRIVACY
+==================================================
+
+- Validate uploaded content on the backend.
+- Restrict file sizes and allowed formats.
+- Do not execute uploaded files.
+- Prevent unauthorized file access.
+- Do not expose secrets or API keys.
+- Protect student data.
+- Apply appropriate retention and deletion rules.
+- Avoid logging document contents or private image data unnecessarily.
+
+==================================================
+14. TESTING
+==================================================
+
+Test the following on a real Android phone:
+
+1. Attach a PDF.
+2. Attach a Word document.
+3. Attach a PowerPoint file.
+4. Select an image from Gallery.
+5. Capture an image using Camera.
+6. Attach multiple images.
+7. Remove an attachment.
+8. Upload a large file.
+9. Upload an unsupported file.
+10. Send a message with a PDF.
+11. Ask AI to explain a PDF section.
+12. Send a mathematics image.
+13. Ask AI to solve the photographed question.
+14. Continue the same conversation.
+15. Reopen the conversation and view attachments.
+16. Test upload failure and retry.
+17. Test unauthorized attachment access.
+
+Run:
+- flutter analyze
+- Backend tests
+- Database migration checks
+
+Fix all new errors.
+
+==================================================
+15. STRICT FINAL REQUIREMENTS
+==================================================
+
+Do not stop after designing the buttons.
+
+Do not create fake upload functionality.
+
+Do not display an attachment as successfully uploaded before the backend confirms it.
+
+Do not return mock AI answers when real document or image analysis fails.
+
+Do not break existing AI chat, model selection, conversations, or bottom navigation.
+
+Preserve all existing working features.
+
+Actually implement the frontend, backend, database, file extraction, and OpenRouter integration.
+
+At the end, report:
+- Files created.
+- Files modified.
+- Packages added.
+- Database changes.
+- API endpoints.
+- File formats supported.
+- Image models supported.
+- Tests completed.
+- Any remaining limitations.
+
+FINAL GOAL:
+
+A student should be able to open SmartLearn AI Tutor, attach a textbook PDF, select an exercise image from the phone gallery, take a photo using the camera, write a question, send everything, and receive an intelligent answer based on the actual uploaded material.
+
+</USER_REQUEST>
+<ADDITIONAL_METADATA>
+The current local time is: 2026-11-24T22:59:57+03:00.
+
+The user has uploaded 1 image(s):
+- C:/Users/dell/.gemini/antigravity/brain/5c4c8d0a-d872-4f12-9fe1-b827bbba383f/.user_uploaded/media_1795550394861_d74be385.jpg
+You can embed this image in an artifact if you need the USER to review it.
+</ADDITIONAL_METADATA>
